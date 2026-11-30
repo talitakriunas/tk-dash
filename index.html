@@ -200,10 +200,10 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
     <section class="view" id="v-ml">
       <div class="card">
         <h2>Lançar retorno do Mercado Livre</h2>
-        <p class="mut" style="margin-top:0">Copie da área Métricas do seu painel de afiliada do Mercado Livre. O nome da campanha precisa ser igual ao do anúncio no Gerenciador.</p>
+        <p class="mut" style="margin-top:0">Copie de Métricas → Etiquetas de rastreamento no painel de afiliada do Mercado Livre (escolha só o dia). A campanha precisa ter o mesmo nome do Gerenciador; toque no campo para ver a lista. Lançar o mesmo dia de novo substitui o valor.</p>
         <form id="mlForm" class="grid g2">
           <div><label for="mlDia">Dia</label><input type="date" id="mlDia" required></div>
-          <div><label for="mlCamp">Campanha</label><input id="mlCamp" value="NB Mercado Livre" required></div>
+          <div><label for="mlCamp">Campanha</label><input id="mlCamp" value="NB Mercado Livre" list="mlCamps" autocomplete="off" required><datalist id="mlCamps"></datalist></div>
           <div><label for="mlCom">Comissão (R$)</label><input id="mlCom" inputmode="decimal" required placeholder="0,00"></div>
           <div><label for="mlPed">Pedidos</label><input id="mlPed" inputmode="numeric" placeholder="0"></div>
           <div><label for="mlGmv">Vendas / GMV (R$)</label><input id="mlGmv" inputmode="decimal" placeholder="0,00"></div>
@@ -320,11 +320,13 @@ async function carregar() {
     const [cfg, linhas, st, log] = await Promise.all([
       sb.from('config').select('*').eq('id',1).maybeSingle(),
       fetchAll(() => sb.from('v_campanha_dia').select('*').gte('dia', de).lte('dia', fim > h ? fim : h).order('dia')),
-      fetchAll(() => sb.from('meta_campanhas').select('name,effective_status,daily_budget')),
+      fetchAll(() => sb.from('meta_campanhas').select('name,effective_status,daily_budget,conta')),
       sb.from('sync_log').select('em,fonte,ok,linhas,msg').order('id',{ascending:false}).limit(12),
     ]);
     if (cfg.data) CFG = {imposto_shopee:+cfg.data.imposto_shopee, imposto_meta:+cfg.data.imposto_meta, meta_roas:+cfg.data.meta_roas, meta_gmv_mensal:+cfg.data.meta_gmv_mensal};
     STATUS = {}; for (const s of st) STATUS[(s.name||'').toLowerCase()] = s;
+    const mlNomes = ['NB Mercado Livre', ...st.filter(s => s.conta === 'act_1416335859878771' && s.effective_status === 'ACTIVE').map(s => s.name)];
+    $('#mlCamps').innerHTML = [...new Set(mlNomes)].map(n => `<option value="${esc(n)}">`).join('');
     // último dia em que a Shopee já liberou vendas (o relatório dela chega com atraso)
     ULT = linhas.filter(r => +r.comissao > 0 && r.dia <= h).reduce((m, r) => r.dia > m ? r.dia : m, '') || addDias(h,-1);
     calcPeriodo();
@@ -575,8 +577,8 @@ $('#tblMl').addEventListener('click', async e => {
 $('#mlForm').addEventListener('submit', async e => {
   e.preventDefault();
   const row = { dia: $('#mlDia').value, campanha: $('#mlCamp').value.trim(), comissao: parseNum($('#mlCom').value), pedidos: Math.round(parseNum($('#mlPed').value)), gmv: parseNum($('#mlGmv').value) };
-  const { error } = await sb.from('ml_manual').insert(row);
-  if (error) toast(error.message); else { toast('Salvo!'); $('#mlCom').value = $('#mlPed').value = $('#mlGmv').value = ''; carregarML(); carregar(); }
+  const { error } = await sb.from('ml_manual').upsert(row, { onConflict: 'dia,campanha' });
+  if (error) toast(error.message); else { toast('Salvo! (se o dia já existia, o valor foi substituído)'); $('#mlCom').value = $('#mlPed').value = $('#mlGmv').value = ''; carregarML(); carregar(); }
 });
 
 $('#cfgForm').addEventListener('submit', async e => {
