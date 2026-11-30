@@ -9,7 +9,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>TK Dash</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -71,12 +72,30 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
 .funnel>div{margin:8px 0}.funnel .bar{height:26px;border-radius:8px}.funnel .bar>i{border-radius:8px}
 .empty{padding:30px;text-align:center;color:var(--mut)}
 .mt{margin-top:12px}
+.cc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.cc.open{border-color:color-mix(in srgb,var(--gold) 60%,var(--line))}
+.cc-h{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
+.cc-n{font-weight:800;overflow-wrap:anywhere}
+.pill{font-weight:800;font-size:13px;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.p-pos{background:color-mix(in srgb,var(--pos) 16%,transparent);color:var(--pos)}.p-neg{background:color-mix(in srgb,var(--neg) 14%,transparent);color:var(--neg)}.p-mid{background:var(--gold2);color:var(--gold)}
+.cc-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 90px;gap:6px;margin-top:8px;cursor:pointer;align-items:end}
+.cc-m small{display:block;font-size:11px;color:var(--mut)}.cc-m b{white-space:nowrap;font-size:14px}
+.spark{width:90px;height:26px}
+.cc-x{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin-bottom:10px}
+.mini small{display:block;font-size:11px;color:var(--mut)}.mini b{white-space:nowrap}
+.rec{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
+.dtab{font-size:12.5px}.dtab th,.dtab td{padding:7px 8px}
+.pr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.pr .n{font-weight:700;font-size:14px;line-height:1.3}.pr .s{font-size:12px;color:var(--mut)}
+.pr .v{text-align:right;white-space:nowrap}.pr .k{font-weight:800;color:var(--mut)}
+@media(max-width:420px){.cc-m{grid-template-columns:repeat(3,minmax(0,1fr))}.cc-m .sp{display:none}}
 </style>
 </head>
 <body>
 
 <div id="loginView" class="login" hidden>
-  <h1>TK Dash</h1>
+  <img src="icon-192.png" alt="TK dash" width="88" height="88" style="border-radius:22px;display:block;margin-bottom:14px">
   <p class="mut">Entre com o e-mail e a senha da sua conta.</p>
   <form id="loginForm">
     <label for="em">E-mail</label><input id="em" type="email" autocomplete="username" required>
@@ -153,12 +172,28 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
 
     <!-- CAMPANHAS -->
     <section class="view" id="v-camp">
-      <div class="chips" id="campFilter">
-        <button class="chip on" data-f="todas">Todas</button><button class="chip" data-f="ativas">Ativas</button>
-        <button class="chip" data-f="pausadas">Pausadas</button><button class="chip" data-f="organico">Orgânico</button>
+      <div class="grid g2" style="margin-bottom:10px">
+        <input id="campBusca" type="search" placeholder="Buscar campanha…" aria-label="Buscar campanha">
+        <select id="campOrdem" aria-label="Ordenar">
+          <option value="lucro">Ordenar: Lucro</option><option value="roas">Ordenar: ROAS</option>
+          <option value="custo">Ordenar: Custo</option><option value="comLiq">Ordenar: Comissão</option><option value="pedidos">Ordenar: Pedidos</option>
+        </select>
       </div>
-      <div class="card"><div class="mut" style="font-size:12px;margin-bottom:6px">Toque numa campanha para ver o dia a dia e os produtos.</div>
-        <div class="scroll"><table id="tblCamp"></table></div></div>
+      <div class="chips" id="campFilter" style="margin-top:0"></div>
+      <div class="mut" id="campResumo" style="font-size:12px;margin-bottom:10px"></div>
+      <div id="campLista"></div>
+    </section>
+
+    <!-- PRODUTOS -->
+    <section class="view" id="v-prod">
+      <div class="grid g2" style="margin-bottom:10px">
+        <input id="prodBusca" type="search" placeholder="Buscar produto, loja ou campanha…" aria-label="Buscar produto">
+        <select id="prodOrdem" aria-label="Ordenar produtos">
+          <option value="c">Ordenar: Comissão</option><option value="q">Ordenar: Unidades</option><option value="g">Ordenar: GMV</option>
+        </select>
+      </div>
+      <div class="mut" id="prodResumo" style="font-size:12px;margin-bottom:10px"></div>
+      <div id="prodLista"></div>
     </section>
 
     <!-- MERCADO LIVRE -->
@@ -200,7 +235,8 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
   <nav class="tabs">
     <button class="on" data-v="v-dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Dashboard</button>
     <button data-v="v-camp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Campanhas</button>
-    <button data-v="v-ml"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Mercado Livre</button>
+    <button data-v="v-prod"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Produtos</button>
+    <button data-v="v-ml"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>M. Livre</button>
     <button data-v="v-cfg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Ajustes</button>
   </nav>
 </div>
@@ -228,7 +264,7 @@ const fmtD = d => d.slice(8,10)+'/'+d.slice(5,7);
 const toast = (m, ms=3000) => { const t=$('#toast'); t.textContent=m; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', ms); };
 
 let CFG = {imposto_shopee:.10, imposto_meta:.1383, meta_roas:1.3, meta_gmv_mensal:0};
-let BASE = null, ROWS = [], MES = [], CANAIS = [], STATUS = {}, periodo = 'ultimo', campFiltro = 'todas', ULT = null;
+let BASE = null, ROWS = [], MES = [], CANAIS = [], STATUS = {}, periodo = 'ultimo', campFiltro = 'ativas', ULT = null;
 let ini, fim;
 
 async function fetchAll(q) { // contorna o limite de 1000 linhas
@@ -303,6 +339,7 @@ async function carregar() {
     else av.hidden = true;
     renderLog(log.data || []);
     render();
+    if ($('#v-prod').classList.contains('on')) carregarProd();
   } catch (e) { toast('Erro ao carregar: ' + (e.message || e), 6000); }
 }
 
@@ -446,30 +483,76 @@ function chartCCL(serie) {
   });
 }
 
-function renderCamp() {
-  let camps = porCampanha(ROWS);
-  if (campFiltro === 'ativas') camps = camps.filter(c => c.status === 'ACTIVE');
-  else if (campFiltro === 'pausadas') camps = camps.filter(c => c.custo > 0 && c.status !== 'ACTIVE');
-  else if (campFiltro === 'organico') camps = camps.filter(c => !c.custo);
-  camps.sort((a,b)=>b.lucro-a.lucro);
-  const head = '<tr><th>Campanha</th><th>Classe</th><th>Orç./dia</th><th>Custo</th><th>Comissão</th><th>Lucro</th><th>ROAS</th><th>Pedidos</th><th>CPC</th><th>CTR</th></tr>';
-  $('#tblCamp').innerHTML = head + (camps.map((c,i)=>`<tr class="camp" data-i="${i}"><td><b>${esc(c.nome)}</b>${c.status==='ACTIVE'?' <span class="tag t-BOM">ativa</span>':''}</td><td><span class="tag t-${c.classe}">${NOMES[c.classe]}</span></td>
-    <td>${c.budget?brl(c.budget):'—'}</td><td>${brl(c.custoTot)}</td><td>${brl(c.comLiq)}</td><td class="${sgn(c.lucro)}"><b>${brl(c.lucro)}</b></td>
-    <td>${xx(c.roas)}</td><td>${int(c.pedidos)}</td><td>${brl(c.cliques?c.custoTot/c.cliques:0)}</td><td>${pct(c.impressoes?c.cliques/c.impressoes:0)}</td></tr>`).join('') || '<tr><td colspan="10" class="empty">Nada neste período</td></tr>');
-  $('#tblCamp').onclick = async e => {
-    const tr = e.target.closest('tr.camp'); if (!tr) return;
-    if (tr.nextElementSibling?.classList.contains('det')) { while (tr.nextElementSibling?.classList.contains('det')) tr.nextElementSibling.remove(); return; }
-    const c = camps[+tr.dataset.i];
-    const linhas = c.rows.slice().sort((a,b)=>b.dia.localeCompare(a.dia)).map(r => { const s = soma([r]);
-      return `<tr class="det"><td>${fmtD(r.dia)}</td><td></td><td></td><td>${brl(s.custoTot)}</td><td>${brl(s.comLiq)}</td><td class="${sgn(s.lucro)}">${brl(s.lucro)}</td><td>${xx(s.roas)}</td><td>${int(s.pedidos)}</td><td>${brl(s.cliques?s.custo/s.cliques:0)}</td><td></td></tr>`; }).join('');
-    tr.insertAdjacentHTML('afterend', linhas + '<tr class="det"><td colspan="10" class="mut">Carregando produtos…</td></tr>');
-    const { data } = await sb.from('v_produto_dia').select('item_name,loja,qtd,gmv,comissao').ilike('campanha', c.nome).gte('dia', ini).lte('dia', fim);
-    const pm = new Map(); for (const p of data||[]) { const o = pm.get(p.item_name) || {loja:p.loja,q:0,g:0,c:0}; o.q+=+p.qtd; o.g+=+p.gmv; o.c+=+p.comissao; pm.set(p.item_name,o); }
-    const prods = [...pm.entries()].sort((a,b)=>b[1].c-a[1].c).slice(0,15);
-    let last = tr; while (last.nextElementSibling?.classList.contains('det')) last = last.nextElementSibling;
-    last.innerHTML = `<td colspan="10" style="white-space:normal;text-align:left">${prods.length ? '<b>Produtos vendidos</b><br>' + prods.map(([n,o])=>`${esc(n)} <span class="mut">(${esc(o.loja)})</span> — ${int(o.q)} un · ${brl(o.c)} comissão`).join('<br>') : '<span class="mut">Sem produtos Shopee neste período</span>'}</td>`;
-  };
+const REC = {CAMPEAO:'Escalar 20–30%', BOM:'Escalar com cuidado 10–15%', FRACO:'Manter e testar criativo novo', PESSIMO:'Pausar ou trocar criativo', TESTE:'Aguardar mais dados', ORGANICO:'Venda sem custo de anúncio', PAUSADA:'Campanha pausada no Meta'};
+const pillCls = r => r >= CFG.meta_roas ? 'p-pos' : r >= 1 ? 'p-mid' : 'p-neg';
+const DS = ['dom','seg','ter','qua','qui','sex','sáb'];
+const diaSem = d => DS[new Date(d+'T12:00:00Z').getUTCDay()];
+function spark(rows) {
+  const dd = rows.slice().sort((a,b)=>a.dia.localeCompare(b.dia)).map(r => soma([r]).lucro);
+  if (dd.length < 2) return '<svg class="spark"></svg>';
+  const mx = Math.max(...dd, 0), mn = Math.min(...dd, 0), W = 90, H = 26, k = (H-4)/((mx-mn)||1);
+  const pts = dd.map((v,i)=>`${(i*(W-4)/(dd.length-1)+2).toFixed(1)},${(H-2-(v-mn)*k).toFixed(1)}`).join(' ');
+  const cor = dd[dd.length-1] >= dd[0] ? 'var(--pos)' : 'var(--neg)';
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}"><line x1="0" x2="${W}" y1="${(H-2+mn*k).toFixed(1)}" y2="${(H-2+mn*k).toFixed(1)}" stroke="var(--line)"/><polyline points="${pts}" fill="none" stroke="${cor}" stroke-width="2"/></svg>`;
 }
+let CAMPS = [];
+function renderCamp() {
+  const todas = porCampanha(ROWS);
+  const ehAtiva = c => c.status === 'ACTIVE';
+  const ehOrg = c => !c.custo && !STATUS[c.nome.toLowerCase()];
+  const grupos = { ativas: todas.filter(ehAtiva), pausadas: todas.filter(c => !ehAtiva(c) && !ehOrg(c)), organico: todas.filter(ehOrg), todas };
+  $('#campFilter').innerHTML = [['ativas','Ativas'],['pausadas','Pausadas'],['organico','Orgânico'],['todas','Todas']].map(([k,n]) =>
+    `<button class="chip${campFiltro===k?' on':''}" data-f="${k}">${n} <span class="mut">${grupos[k].length}</span></button>`).join('');
+  const q = $('#campBusca').value.trim().toLowerCase(), ord = $('#campOrdem').value;
+  CAMPS = (grupos[campFiltro] || todas).filter(c => !q || c.nome.toLowerCase().includes(q)).sort((a,b)=>b[ord]-a[ord]);
+  $('#campResumo').textContent = `${CAMPS.length} campanhas · ${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''} · toque para ver o dia a dia`;
+  $('#campLista').innerHTML = CAMPS.map((c,i) => `<div class="cc" data-i="${i}">
+      <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span> ${ehAtiva(c)?'<span class="tag t-BOM">● ativa</span>':ehOrg(c)?'<span class="tag t-ORGANICO">orgânico</span>':'<span class="tag">pausada</span>'}</div>
+        <span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span></div>
+      <div class="cc-m"><div><small>Custo</small><b class="neg">${brl(c.custoTot)}</b></div><div><small>Comissão</small><b class="pos">${brl(c.comLiq)}</b></div>
+        <div><small>Lucro</small><b class="${sgn(c.lucro)}">${brl(c.lucro)}</b></div><div class="sp"><small>Tendência</small>${spark(c.rows)}</div></div>
+    </div>`).join('') || '<div class="card empty">Nenhuma campanha neste filtro e período</div>';
+}
+function abrirCamp(card) {
+  const ex = card.querySelector('.cc-x'); if (ex) { ex.remove(); card.classList.remove('open'); return; }
+  const c = CAMPS[+card.dataset.i]; card.classList.add('open');
+  const dias = c.rows.slice().sort((a,b)=>b.dia.localeCompare(a.dia)).map(r => ({...soma([r]), d:r.dia}));
+  card.insertAdjacentHTML('beforeend', `<div class="cc-x">
+    <div class="mini">
+      <div><small>CPC</small><b>${brl(c.cliques?c.custoTot/c.cliques:0)}</b></div><div><small>CTR</small><b>${pct(c.impressoes?c.cliques/c.impressoes:0)}</b></div><div><small>Pedidos</small><b>${int(c.pedidos)}</b></div>
+      <div><small>V. diretas</small><b>${int(c.vd)}</b></div><div><small>Custo/pedido</small><b>${brl(c.pedidos?c.custoTot/c.pedidos:0)}</b></div><div><small>ROAS bruto</small><b>${xx(c.roasBruto)}</b></div>
+      <div><small>Orçamento/dia</small><b>${c.budget?brl(c.budget):'—'}</b></div><div><small>GMV</small><b>${brl(c.gmv)}</b></div><div><small>Cliques</small><b>${int(c.cliques)}</b></div>
+    </div>
+    <div class="rec"><span class="tag t-${c.classe}">${NOMES[c.classe]}</span><span class="mut">Sugestão: ${REC[c.classe]}</span></div>
+    <div class="scroll"><table class="dtab"><tr><th>Data</th><th>Custo</th><th>Custo bruto</th><th>Comissão</th><th>Lucro</th><th>ROAS</th><th>CPC</th><th>Cliques</th><th>CPP</th><th>Pedidos</th><th>V. dir.</th><th>GMV</th></tr>
+    ${dias.map(d=>`<tr><td><b>${fmtD(d.d)}</b> <span class="mut">${diaSem(d.d)}</span></td><td class="neg">${brl(d.custoTot)}</td><td>${brl(d.custo)}</td><td class="pos">${brl(d.comLiq)}</td><td class="${sgn(d.lucro)}"><b>${brl(d.lucro)}</b></td>
+      <td><span class="pill ${pillCls(d.roas)}" style="font-size:12px">${xx(d.roas)}</span></td><td>${brl(d.cliques?d.custoTot/d.cliques:0)}</td><td>${int(d.cliques)}</td><td>${brl(d.pedidos?d.custoTot/d.pedidos:0)}</td><td>${int(d.pedidos)}</td><td>${int(d.vd)}</td><td>${brl(d.gmv)}</td></tr>`).join('')}
+    </table></div></div>`);
+}
+$('#campLista').addEventListener('click', e => { if (e.target.closest('.cc-x')) return; const card = e.target.closest('.cc'); if (card) abrirCamp(card); });
+$('#campBusca').addEventListener('input', renderCamp); $('#campOrdem').addEventListener('change', renderCamp);
+
+let PRODS = [];
+async function carregarProd() {
+  $('#prodResumo').textContent = 'Carregando…';
+  try {
+    const data = await fetchAll(() => sb.from('v_produto_dia').select('item_name,loja,campanha,qtd,gmv,comissao').gte('dia', ini).lte('dia', fim));
+    const m = new Map();
+    for (const p of data) { const k = p.item_name; const o = m.get(k) || {n:k, loja:p.loja, camps:new Set(), q:0, g:0, c:0}; o.q+=+p.qtd; o.g+=+p.gmv; o.c+=+p.comissao; o.camps.add(p.campanha); m.set(k,o); }
+    PRODS = [...m.values()];
+    renderProd();
+  } catch (e) { $('#prodResumo').textContent = 'Erro: ' + (e.message||e); }
+}
+function renderProd() {
+  const q = $('#prodBusca').value.trim().toLowerCase(), o = $('#prodOrdem').value;
+  const lista = PRODS.filter(p => !q || (p.n+' '+p.loja+' '+[...p.camps].join(' ')).toLowerCase().includes(q)).sort((a,b)=>b[o]-a[o]);
+  const tc = lista.reduce((a,p)=>a+p.c,0), tq = lista.reduce((a,p)=>a+p.q,0);
+  $('#prodResumo').textContent = `${lista.length} produtos · ${int(tq)} unidades · ${brl(tc*(1-CFG.imposto_shopee))} de comissão líquida · ${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''}`;
+  $('#prodLista').innerHTML = '<div class="card" style="padding:4px 14px">' + (lista.slice(0,200).map((p,i)=>`<div class="pr"><span class="k">${i+1}</span>
+    <div><div class="n">${esc(p.n)}</div><div class="s">${esc(p.loja||'')} · ${[...p.camps].slice(0,3).map(esc).join(', ')}</div></div>
+    <div class="v"><b class="pos">${brl(p.c*(1-CFG.imposto_shopee))}</b><div class="s">${int(p.q)} un · ${brl(p.g)}</div></div></div>`).join('') || '<div class="empty">Nenhum produto vendido neste período</div>') + '</div>';
+}
+$('#prodBusca').addEventListener('input', renderProd); $('#prodOrdem').addEventListener('change', renderProd);
 
 function renderLog(log) {
   const ok = log.find(l => l.ok);
@@ -528,6 +611,7 @@ document.querySelector('nav.tabs').addEventListener('click', e => {
   document.querySelectorAll('nav.tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === b.dataset.v));
   if (b.dataset.v === 'v-ml') carregarML();
+  if (b.dataset.v === 'v-prod') carregarProd();
   if (b.dataset.v === 'v-cfg') preencherCfg();
   window.scrollTo(0,0);
 });
