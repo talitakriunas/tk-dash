@@ -198,19 +198,21 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
 
     <!-- MERCADO LIVRE -->
     <section class="view" id="v-ml">
-      <div class="card">
-        <h2>Lançar retorno do Mercado Livre</h2>
-        <p class="mut" style="margin-top:0">Copie de Métricas → Etiquetas de rastreamento no painel de afiliada do Mercado Livre (escolha só o dia). A campanha precisa ter o mesmo nome do Gerenciador; toque no campo para ver a lista. Lançar o mesmo dia de novo substitui o valor.</p>
+      <details class="card" id="mlBox" style="margin-bottom:12px">
+        <summary style="cursor:pointer;font-weight:800;min-height:28px">+ Lançar retorno do Mercado Livre</summary>
+        <p class="mut" style="font-size:13px">Copie de Métricas → Etiquetas de rastreamento no painel de afiliada (escolha só o dia). A campanha tem o mesmo nome da etiqueta; toque no campo para ver a lista. Lançar o mesmo dia de novo substitui o valor.</p>
         <form id="mlForm" class="grid g2">
           <div><label for="mlDia">Dia</label><input type="date" id="mlDia" required></div>
-          <div><label for="mlCamp">Campanha</label><input id="mlCamp" value="NB Mercado Livre" list="mlCamps" autocomplete="off" required><datalist id="mlCamps"></datalist></div>
-          <div><label for="mlCom">Comissão (R$)</label><input id="mlCom" inputmode="decimal" required placeholder="0,00"></div>
-          <div><label for="mlPed">Pedidos</label><input id="mlPed" inputmode="numeric" placeholder="0"></div>
-          <div><label for="mlGmv">Vendas / GMV (R$)</label><input id="mlGmv" inputmode="decimal" placeholder="0,00"></div>
+          <div><label for="mlCamp">Campanha</label><input id="mlCamp" value="acheionlineshop" list="mlCamps" autocomplete="off" required><datalist id="mlCamps"></datalist></div>
+          <div><label for="mlCom">Ganho / comissão (R$)</label><input id="mlCom" inputmode="decimal" required placeholder="0,00"></div>
+          <div><label for="mlPed">Unidades vendidas</label><input id="mlPed" inputmode="numeric" placeholder="0"></div>
+          <div><label for="mlGmv">Vendas / GMV (R$, opcional)</label><input id="mlGmv" inputmode="decimal" placeholder="0,00"></div>
           <div style="display:flex;align-items:end"><button class="btn pri" style="width:100%" type="submit">Salvar</button></div>
         </form>
-      </div>
-      <div class="card mt"><h2>Lançamentos</h2><div class="scroll"><table id="tblMl"></table></div></div>
+      </details>
+      <div class="grid g4" id="mlKpis"></div>
+      <div class="mut mt" id="mlResumo" style="font-size:12px;margin-bottom:10px"></div>
+      <div id="mlLista"></div>
     </section>
 
     <!-- AJUSTES -->
@@ -264,7 +266,7 @@ const fmtD = d => d.slice(8,10)+'/'+d.slice(5,7);
 const toast = (m, ms=3000) => { const t=$('#toast'); t.textContent=m; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', ms); };
 
 let CFG = {imposto_shopee:.10, imposto_meta:.1383, meta_roas:1.3, meta_gmv_mensal:0};
-let BASE = null, ROWS = [], MES = [], CANAIS = [], STATUS = {}, periodo = 'ultimo', campFiltro = 'ativas', ULT = null;
+let MLSET = new Set(), BASE = null, ROWS = [], MES = [], CANAIS = [], STATUS = {}, periodo = 'ultimo', campFiltro = 'ativas', ULT = null;
 let ini, fim;
 
 async function fetchAll(q) { // contorna o limite de 1000 linhas
@@ -317,15 +319,17 @@ async function carregar() {
   const pIni = addDias(mIni,-1).slice(0,8)+'01';
   const de = [ini, pIni].sort()[0];
   try {
-    const [cfg, linhas, st, log] = await Promise.all([
+    const [cfg, linhas, st, log, mln] = await Promise.all([
       sb.from('config').select('*').eq('id',1).maybeSingle(),
       fetchAll(() => sb.from('v_campanha_dia').select('*').gte('dia', de).lte('dia', fim > h ? fim : h).order('dia')),
       fetchAll(() => sb.from('meta_campanhas').select('name,effective_status,daily_budget,conta')),
       sb.from('sync_log').select('em,fonte,ok,linhas,msg').order('id',{ascending:false}).limit(12),
+      sb.from('ml_manual').select('campanha'),
     ]);
     if (cfg.data) CFG = {imposto_shopee:+cfg.data.imposto_shopee, imposto_meta:+cfg.data.imposto_meta, meta_roas:+cfg.data.meta_roas, meta_gmv_mensal:+cfg.data.meta_gmv_mensal};
     STATUS = {}; for (const s of st) STATUS[(s.name||'').toLowerCase()] = s;
-    const mlNomes = ['NB Mercado Livre', ...st.filter(s => s.conta === 'act_1416335859878771' && s.effective_status === 'ACTIVE').map(s => s.name)];
+    MLSET = new Set(['acheionlineshop', ...st.filter(s => s.conta === 'act_1416335859878771').map(s => (s.name||'').toLowerCase()), ...(mln.data||[]).map(r => (r.campanha||'').toLowerCase())]);
+    const mlNomes = ['acheionlineshop', ...st.filter(s => s.conta === 'act_1416335859878771' && s.effective_status === 'ACTIVE').map(s => s.name)];
     $('#mlCamps').innerHTML = [...new Set(mlNomes)].map(n => `<option value="${esc(n)}">`).join('');
     // último dia em que a Shopee já liberou vendas (o relatório dela chega com atraso)
     ULT = linhas.filter(r => (+r.comissao - +(r.comissao_ml||0)) > 0 && r.dia <= h).reduce((m, r) => r.dia > m ? r.dia : m, '') || addDias(h,-1);
@@ -342,6 +346,7 @@ async function carregar() {
     renderLog(log.data || []);
     render();
     if ($('#v-prod').classList.contains('on')) carregarProd();
+    if ($('#v-ml').classList.contains('on')) carregarML();
   } catch (e) { toast('Erro ao carregar: ' + (e.message || e), 6000); }
 }
 
@@ -499,7 +504,7 @@ function spark(rows) {
 }
 let CAMPS = [];
 function renderCamp() {
-  const todas = porCampanha(ROWS);
+  const todas = porCampanha(ROWS.filter(r => !MLSET.has(r.campanha.toLowerCase())));
   const ehAtiva = c => c.status === 'ACTIVE';
   const ehOrg = c => !c.custo && !STATUS[c.nome.toLowerCase()];
   const grupos = { ativas: todas.filter(ehAtiva), pausadas: todas.filter(c => !ehAtiva(c) && !ehOrg(c)), organico: todas.filter(ehOrg), todas };
@@ -563,22 +568,54 @@ function renderLog(log) {
     `<tr><td>${new Date(l.em).toLocaleString('pt-BR',{timeZone:TZ,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(l.fonte)}</td><td class="${l.ok?'pos':'neg'}" title="${esc(l.msg)}">${l.ok?'ok':'erro'}</td><td>${int(l.linhas)}</td></tr>`).join('');
 }
 
+let MLCAMPS = [], MLROWS = [];
 async function carregarML() {
-  const { data } = await sb.from('ml_manual').select('*').order('dia',{ascending:false}).limit(60);
-  $('#tblMl').innerHTML = '<tr><th>Dia</th><th>Campanha</th><th>Comissão</th><th>Pedidos</th><th>GMV</th><th></th></tr>' + (data||[]).map(r =>
-    `<tr><td>${fmtD(r.dia)}</td><td>${esc(r.campanha)}</td><td>${brl(r.comissao)}</td><td>${int(r.pedidos)}</td><td>${brl(r.gmv)}</td><td><button class="btn" data-del="${esc(r.id)}" type="button" style="min-height:36px;padding:4px 10px">Apagar</button></td></tr>`).join('');
+  const { data } = await sb.from('ml_manual').select('id,dia,campanha,comissao,pedidos').gte('dia', ini).lte('dia', fim);
+  MLROWS = data || [];
+  MLCAMPS = porCampanha(ROWS.filter(r => MLSET.has(r.campanha.toLowerCase()))).sort((a,b)=>b.lucro-a.lucro);
+  const s = soma(MLCAMPS.flatMap(c => c.rows));
+  $('#mlKpis').innerHTML = [kpi('COMISSÃO', brl(s.comLiq), 'Bruto: '+brl(s.comissao), 'pos'), kpi('CUSTO', brl(s.custoTot), 'Bruto: '+brl(s.custo), 'neg'), kpi('LUCRO', brl(s.lucro), '', sgn(s.lucro)), kpi('ROAS', xx(s.roas), int(s.pedidos)+' unidades', 'gold')].join('');
+  $('#mlResumo').textContent = `${MLCAMPS.length} campanhas do Mercado Livre · ${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''} · toque para ver o dia a dia`;
+  $('#mlLista').innerHTML = MLCAMPS.map((c,i) => `<div class="cc" data-i="${i}">
+      <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span> ${c.status==='ACTIVE'?'<span class="tag t-BOM">● ativa</span>':c.custo?'<span class="tag">pausada</span>':'<span class="tag t-ORGANICO">orgânico</span>'}</div>
+        <span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span></div>
+      <div class="cc-m"><div><small>Custo</small><b class="neg">${brl(c.custoTot)}</b></div><div><small>Comissão</small><b class="pos">${brl(c.comLiq)}</b></div>
+        <div><small>Lucro</small><b class="${sgn(c.lucro)}">${brl(c.lucro)}</b></div><div class="sp"><small>Tendência</small>${spark(c.rows)}</div></div>
+    </div>`).join('') || '<div class="card empty">Nenhuma campanha do Mercado Livre neste período</div>';
 }
-$('#tblMl').addEventListener('click', async e => {
-  const b = e.target.closest('[data-del]'); if (!b) return;
-  if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmar?'; return; }
-  const { error } = await sb.from('ml_manual').delete().eq('id', b.dataset.del);
-  if (error) toast(error.message); else { toast('Apagado'); carregarML(); carregar(); }
+function abrirML(card) {
+  const ex = card.querySelector('.cc-x'); if (ex) { ex.remove(); card.classList.remove('open'); return; }
+  const c = MLCAMPS[+card.dataset.i]; card.classList.add('open');
+  const man = {}; for (const m of MLROWS) if (m.campanha.toLowerCase() === c.nome.toLowerCase()) man[m.dia] = m;
+  const dias = c.rows.slice().sort((a,b)=>b.dia.localeCompare(a.dia)).map(r => ({...soma([r]), d:r.dia}));
+  card.insertAdjacentHTML('beforeend', `<div class="cc-x">
+    <div class="mini">
+      <div><small>CPC</small><b>${brl(c.cliques?c.custoTot/c.cliques:0)}</b></div><div><small>CTR</small><b>${pct(c.impressoes?c.cliques/c.impressoes:0)}</b></div><div><small>Unidades</small><b>${int(c.pedidos)}</b></div>
+      <div><small>Custo/unidade</small><b>${brl(c.pedidos?c.custoTot/c.pedidos:0)}</b></div><div><small>ROAS bruto</small><b>${xx(c.roasBruto)}</b></div><div><small>Orçamento/dia</small><b>${c.budget?brl(c.budget):'—'}</b></div>
+    </div>
+    <div class="rec"><span class="tag t-${c.classe}">${NOMES[c.classe]}</span><span class="mut">Sugestão: ${REC[c.classe]}</span></div>
+    <div class="scroll"><table class="dtab"><tr><th>Data</th><th>Custo</th><th>Comissão</th><th>Lucro</th><th>ROAS</th><th>CPC</th><th>Cliques</th><th>Unid.</th><th></th></tr>
+    ${dias.map(d=>`<tr><td><b>${fmtD(d.d)}</b> <span class="mut">${diaSem(d.d)}</span></td><td class="neg">${brl(d.custoTot)}</td><td class="pos">${brl(d.comLiq)}</td><td class="${sgn(d.lucro)}"><b>${brl(d.lucro)}</b></td>
+      <td><span class="pill ${pillCls(d.roas)}" style="font-size:12px">${xx(d.roas)}</span></td><td>${brl(d.cliques?d.custoTot/d.cliques:0)}</td><td>${int(d.cliques)}</td><td>${int(d.pedidos)}</td>
+      <td>${man[d.d] ? `<button class="btn" data-del="${esc(man[d.d].id)}" type="button" style="min-height:32px;padding:2px 8px;font-size:12px">Apagar</button>` : (d.custo ? '<span class="mut" style="font-size:11px">sem lançamento</span>' : '')}</td></tr>`).join('')}
+    </table></div></div>`);
+}
+$('#mlLista').addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]');
+  if (b) {
+    if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmar?'; return; }
+    const { error } = await sb.from('ml_manual').delete().eq('id', b.dataset.del);
+    if (error) toast(error.message); else { toast('Apagado'); await carregar(); }
+    return;
+  }
+  if (e.target.closest('.cc-x')) return;
+  const card = e.target.closest('.cc'); if (card) abrirML(card);
 });
 $('#mlForm').addEventListener('submit', async e => {
   e.preventDefault();
   const row = { dia: $('#mlDia').value, campanha: $('#mlCamp').value.trim(), comissao: parseNum($('#mlCom').value), pedidos: Math.round(parseNum($('#mlPed').value)), gmv: parseNum($('#mlGmv').value) };
   const { error } = await sb.from('ml_manual').upsert(row, { onConflict: 'dia,campanha' });
-  if (error) toast(error.message); else { toast('Salvo! (se o dia já existia, o valor foi substituído)'); $('#mlCom').value = $('#mlPed').value = $('#mlGmv').value = ''; carregarML(); carregar(); }
+  if (error) toast(error.message); else { toast('Salvo! (se o dia já existia, o valor foi substituído)'); $('#mlCom').value = $('#mlPed').value = $('#mlGmv').value = ''; carregar(); }
 });
 
 $('#cfgForm').addEventListener('submit', async e => {
