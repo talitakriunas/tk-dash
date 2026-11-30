@@ -277,9 +277,11 @@ async function fetchAll(q) { // contorna o limite de 1000 linhas
   return out;
 }
 
+function modoML() { return OP === 'ml' || $('#v-ml').classList.contains('on'); }
+function corteAtual() { const h = hojeSP(); return modoML() ? addDias(h,-1) : (ULT || addDias(h,-1)); }
 function calcPeriodo() {
   const h = hojeSP();
-  const u = ULT || addDias(h,-1);
+  const u = corteAtual();
   if (periodo === 'ultimo') { ini = fim = u; }
   else if (periodo === '1') { ini = fim = h; }
   else if (periodo === 'ontem') { ini = fim = addDias(h,-1); }
@@ -337,15 +339,17 @@ async function carregar() {
     // último dia em que a Shopee já liberou vendas (o relatório dela chega com atraso)
     ULT = linhas.filter(r => (+r.comissao - +(r.comissao_ml||0)) > 0 && r.dia <= h).reduce((m, r) => r.dia > m ? r.dia : m, '') || addDias(h,-1);
     calcPeriodo();
-    $('#chipUlt').textContent = 'Último dia (' + fmtD(ULT) + ')';
+    const CT = corteAtual();
+    $('#chipUlt').textContent = 'Último dia (' + fmtD(CT) + ')';
     ROWS = linhas.filter(r => r.dia >= ini && r.dia <= fim);
-    const corte = ULT < mIni ? h : ULT;
+    const corte = CT < mIni ? h : CT;
     MES = linhas.filter(r => r.dia >= mIni && r.dia <= corte);
     BASE = soma(linhas.filter(r => r.dia >= pIni && r.dia <= corte)); BASE.desde = pIni;
     LIN = linhas; PINI = pIni; CORTE = corte;
     CANAIS = await fetchAll(() => sb.from('v_canal_dia').select('*').gte('dia', ini).lte('dia', fim));
     const av = $('#aviso');
-    if (fim > ULT) { av.hidden = false; av.innerHTML = `A Shopee ainda não liberou as vendas depois de <b>${fmtD(ULT)}</b> (o relatório dela chega com atraso, geralmente no dia seguinte). Os dias seguintes aparecem só com o custo dos anúncios por enquanto.`; }
+    if (modoML()) { av.hidden = fim <= CT; av.innerHTML = 'O dia de hoje ainda está em andamento: o Mercado Livre atualiza a cada 3 horas e depende do lançamento das vendas.'; }
+    else if (fim > ULT) { av.hidden = false; av.innerHTML = `A Shopee ainda não liberou as vendas depois de <b>${fmtD(ULT)}</b> (o relatório dela chega com atraso, geralmente no dia seguinte). Os dias seguintes aparecem só com o custo dos anúncios por enquanto.`; }
     else av.hidden = true;
     renderLog(log.data || []);
     render();
@@ -658,7 +662,7 @@ $('#ops').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   OP = b.dataset.o; document.querySelectorAll('#ops .chip').forEach(c => c.classList.toggle('on', c === b));
   try { localStorage.setItem('tk_op', OP); } catch (_) {}
-  render();
+  carregar();
 });
 $('#dIni').addEventListener('change', carregar); $('#dFim').addEventListener('change', carregar);
 $('#campFilter').addEventListener('click', e => {
@@ -668,9 +672,11 @@ $('#campFilter').addEventListener('click', e => {
 });
 document.querySelector('nav.tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  const eraML = modoML();
   document.querySelectorAll('nav.tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === b.dataset.v));
-  if (b.dataset.v === 'v-ml') carregarML();
+  if (eraML !== modoML()) carregar();
+  else if (b.dataset.v === 'v-ml') carregarML();
   if (b.dataset.v === 'v-prod') carregarProd();
   if (b.dataset.v === 'v-cfg') preencherCfg();
   window.scrollTo(0,0);
