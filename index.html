@@ -72,6 +72,9 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
 .funnel>div{margin:8px 0}.funnel .bar{height:26px;border-radius:8px}.funnel .bar>i{border-radius:8px}
 .empty{padding:30px;text-align:center;color:var(--mut)}
 .mt{margin-top:12px}
+.dx{display:inline-block;font-size:11px;font-weight:800;padding:2px 7px;border-radius:7px;background:var(--ink);color:var(--bg);margin-left:4px;vertical-align:1px}
+.ck{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.ck .bar{height:12px}
 .cc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
 .cc.open{border-color:color-mix(in srgb,var(--gold) 60%,var(--line))}
 .cc-h{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
@@ -187,10 +190,13 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
 
     <!-- PRODUTOS -->
     <section class="view" id="v-prod">
-      <div class="grid g2" style="margin-bottom:10px">
-        <input id="prodBusca" type="search" placeholder="Buscar produto, loja ou campanha…" aria-label="Buscar produto">
-        <select id="prodOrdem" aria-label="Ordenar produtos">
-          <option value="c">Ordenar: Comissão</option><option value="q">Ordenar: Unidades</option><option value="g">Ordenar: GMV</option>
+      <div class="chips" id="prodModo" style="margin-top:0">
+        <button class="chip on" data-m="camp">Por campanha</button><button class="chip" data-m="vendas">Vendas</button><button class="chip" data-m="cookies">Cookies</button>
+      </div>
+      <div class="grid g2" style="margin-bottom:10px" id="prodFiltros">
+        <input id="prodBusca" type="search" placeholder="Buscar produto, loja ou sub ID…" aria-label="Buscar produto">
+        <select id="prodOrdem" aria-label="Ordenar">
+          <option value="d">Ordenar: Lucro / mais recentes</option><option value="c">Ordenar: Comissão</option><option value="q">Ordenar: Unidades</option><option value="g">Ordenar: GMV</option>
         </select>
       </div>
       <div class="mut" id="prodResumo" style="font-size:12px;margin-bottom:10px"></div>
@@ -532,7 +538,7 @@ function renderCamp() {
   CAMPS = (grupos[campFiltro] || todas).filter(c => !q || c.nome.toLowerCase().includes(q)).sort((a,b)=>b[ord]-a[ord]);
   $('#campResumo').textContent = `${CAMPS.length} campanhas · ${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''} · toque para ver o dia a dia`;
   $('#campLista').innerHTML = CAMPS.map((c,i) => `<div class="cc" data-i="${i}">
-      <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span> ${ehAtiva(c)?'<span class="tag t-BOM">● ativa</span>':ehOrg(c)?'<span class="tag t-ORGANICO">orgânico</span>':'<span class="tag">pausada</span>'}</div>
+      <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span>${idadeD(c.nome)} ${ehAtiva(c)?'<span class="tag t-BOM">● ativa</span>':ehOrg(c)?'<span class="tag t-ORGANICO">orgânico</span>':'<span class="tag">pausada</span>'}</div>
         <span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span></div>
       <div class="cc-m"><div><small>Custo</small><b class="neg">${brl(c.custoTot)}</b></div><div><small>Comissão</small><b class="pos">${brl(c.comLiq)}</b></div>
         <div><small>Lucro</small><b class="${sgn(c.lucro)}">${brl(c.lucro)}</b></div><div class="sp"><small>Tendência</small>${spark(c.rows)}</div></div>
@@ -557,26 +563,101 @@ function abrirCamp(card) {
 $('#campLista').addEventListener('click', e => { if (e.target.closest('.cc-x')) return; const card = e.target.closest('.cc'); if (card) abrirCamp(card); });
 $('#campBusca').addEventListener('input', renderCamp); $('#campOrdem').addEventListener('change', renderCamp);
 
-let PRODS = [];
+// ---- idade da campanha (D0 = primeiro dia no ar) ----
+const MESES = {jan:1,fev:2,mar:3,abr:4,mai:5,jun:6,jul:7,ago:8,set:9,out:10,nov:11,dez:12};
+function inicioCamp(nome) {
+  const m = String(nome||'').toLowerCase().match(/(\d{1,2})(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)$/);
+  const h = hojeSP();
+  if (m) { let y = +h.slice(0,4); const mm = MESES[m[2]]; if (mm > +h.slice(5,7)) y--; return `${y}-${String(mm).padStart(2,'0')}-${String(+m[1]).padStart(2,'0')}`; }
+  const dias = LIN.filter(r => r.campanha.toLowerCase() === String(nome).toLowerCase() && +r.custo > 0).map(r => r.dia).sort();
+  return dias[0] || null;
+}
+function idadeD(nome) {
+  const i = inicioCamp(nome); if (!i) return '';
+  const d = Math.round((new Date(corteAtual()+'T12:00:00Z') - new Date(i+'T12:00:00Z')) / 86400000);
+  return d >= 0 ? `<span class="dx" title="No ar desde ${fmtD(i)}">D${d}</span>` : '';
+}
+const cancelado = st => /CANCEL|UNPAID|INVALID/i.test(st||'');
+const diasClique = v => v.click_time && v.purchase_time ? Math.max(0, Math.round((new Date(new Date(v.purchase_time).toLocaleDateString('en-CA',{timeZone:TZ})+'T12:00:00Z') - new Date(new Date(v.click_time).toLocaleDateString('en-CA',{timeZone:TZ})+'T12:00:00Z'))/86400000)) : null;
+const hora = t => t ? new Date(t).toLocaleString('pt-BR',{timeZone:TZ,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+
+let VENDAS = [], prodModo = 'camp';
 async function carregarProd() {
   $('#prodResumo').textContent = 'Carregando…';
   try {
-    const data = await fetchAll(() => sb.from('v_produto_dia').select('item_name,loja,campanha,qtd,gmv,comissao').gte('dia', ini).lte('dia', fim));
-    const m = new Map();
-    for (const p of data) { const k = p.item_name; const o = m.get(k) || {n:k, loja:p.loja, camps:new Set(), q:0, g:0, c:0}; o.q+=+p.qtd; o.g+=+p.gmv; o.c+=+p.comissao; o.camps.add(p.campanha); m.set(k,o); }
-    PRODS = [...m.values()];
+    VENDAS = await fetchAll(() => sb.from('shopee_itens').select('dia,purchase_time,click_time,sub1,item_name,shop_name,qty,gmv,comissao,item_status,attribution,order_id').gte('dia', ini).lte('dia', fim).order('purchase_time', {ascending:false}));
     renderProd();
   } catch (e) { $('#prodResumo').textContent = 'Erro: ' + (e.message||e); }
 }
-function renderProd() {
-  const q = $('#prodBusca').value.trim().toLowerCase(), o = $('#prodOrdem').value;
-  const lista = PRODS.filter(p => !q || (p.n+' '+p.loja+' '+[...p.camps].join(' ')).toLowerCase().includes(q)).sort((a,b)=>b[o]-a[o]);
-  const tc = lista.reduce((a,p)=>a+p.c,0), tq = lista.reduce((a,p)=>a+p.q,0);
-  $('#prodResumo').textContent = `${lista.length} produtos · ${int(tq)} unidades · ${brl(tc*(1-CFG.imposto_shopee))} de comissão líquida · ${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''}`;
-  $('#prodLista').innerHTML = '<div class="card" style="padding:4px 14px">' + (lista.slice(0,200).map((p,i)=>`<div class="pr"><span class="k">${i+1}</span>
-    <div><div class="n">${esc(p.n)}</div><div class="s">${esc(p.loja||'')} · ${[...p.camps].slice(0,3).map(esc).join(', ')}</div></div>
-    <div class="v"><b class="pos">${brl(p.c*(1-CFG.imposto_shopee))}</b><div class="s">${int(p.q)} un · ${brl(p.g)}</div></div></div>`).join('') || '<div class="empty">Nenhum produto vendido neste período</div>') + '</div>';
+function filtrarVendas() {
+  const q = $('#prodBusca').value.trim().toLowerCase();
+  return VENDAS.filter(v => !q || `${v.item_name} ${v.shop_name} ${v.sub1}`.toLowerCase().includes(q));
 }
+const liqS = c => c*(1-CFG.imposto_shopee);
+function renderProd() {
+  $('#prodFiltros').hidden = prodModo === 'cookies';
+  const per = `${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''}`;
+  const vs = filtrarVendas(), ok = vs.filter(v => !cancelado(v.item_status));
+  const o = $('#prodOrdem').value;
+  if (prodModo === 'camp') {
+    const m = new Map();
+    for (const v of ok) { const k = v.sub1 || '(sem sub ID)'; const c = m.get(k) || {n:k, ped:new Set(), q:0, prods:new Map()}; c.q+=+v.qty; c.ped.add(v.order_id);
+      const p = c.prods.get(v.item_name) || {n:v.item_name, loja:v.shop_name, q:0, vd:0, g:0, c:0, ult:''}; p.q+=+v.qty; if (v.attribution==='ORDERED_IN_SAME_SHOP') p.vd+=+v.qty; p.g+=+v.gmv; p.c+=+v.comissao; if (v.dia > p.ult) p.ult = v.dia; c.prods.set(v.item_name, p); m.set(k, c); }
+    const met = {}; for (const c of porCampanha(ROWS)) met[c.nome.toLowerCase()] = c;
+    PRODCAMPS = [...m.values()].map(c => { const x = met[c.n.toLowerCase()] || soma([]); return {...c, custoTot:x.custoTot, comLiq:x.comLiq, lucro:x.lucro, roas:x.roas, rows:x.rows||[], comissao:x.comissao, gmv:x.gmv}; });
+    const k = {c:'comLiq', q:'q', g:'gmv', d:'lucro'}[o] || 'lucro';
+    PRODCAMPS.sort((a,b)=>b[k]-a[k]);
+    $('#prodResumo').textContent = `${PRODCAMPS.length} sub IDs com venda · ${per} · toque para ver os produtos vendidos`;
+    $('#prodLista').innerHTML = PRODCAMPS.map((c,i)=>`<div class="cc" data-i="${i}">
+      <div class="cc-h"><div><span class="cc-n">${esc(c.n)}</span>${idadeD(c.n)}</div><span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span></div>
+      <div class="cc-m"><div><small>Custo</small><b class="neg">${brl(c.custoTot)}</b></div><div><small>Comissão</small><b class="pos">${brl(c.comLiq)}</b></div>
+        <div><small>Lucro</small><b class="${sgn(c.lucro)}">${brl(c.lucro)}</b></div><div class="sp"><small>Tendência</small>${spark(c.rows)}</div></div></div>`).join('') || '<div class="card empty">Nenhuma venda neste período</div>';
+  } else if (prodModo === 'vendas') {
+    let lista = vs.slice();
+    if (o !== 'd') { const k = {c:'comissao', q:'qty', g:'gmv'}[o]; lista.sort((a,b)=>b[k]-a[k]); }
+    $('#prodResumo').textContent = `${vs.length} itens vendidos · ${brl(liqS(ok.reduce((a,v)=>a+ +v.comissao,0)))} de comissão líquida · ${per}${vs.length>300?' · mostrando 300 (use a busca)':''}`;
+    $('#prodLista').innerHTML = '<div class="card scroll" style="padding:6px 10px"><table class="dtab"><tr><th>Compra</th><th>Sub ID</th><th>Produto</th><th>Unid.</th><th>Comissão</th><th>GMV</th><th>Clique→compra</th><th>Status</th></tr>' +
+      lista.slice(0,300).map(v => { const d = diasClique(v); return `<tr${cancelado(v.item_status)?' style="opacity:.5"':''}><td>${hora(v.purchase_time)}</td><td><b>${esc(v.sub1||'—')}</b>${v.sub1?idadeD(v.sub1):''}</td>
+        <td style="white-space:normal;text-align:left;min-width:220px">${esc(v.item_name)}<div class="mut" style="font-size:11px">${esc(v.shop_name||'')}${v.attribution==='ORDERED_IN_SAME_SHOP'?' · venda direta':''}</div></td>
+        <td>${int(v.qty)}</td><td class="pos">${brl(liqS(+v.comissao))}</td><td>${brl(v.gmv)}</td><td>${d===null?'—':d===0?'mesmo dia':'<b class="gold">cookie '+d+'d</b>'}</td><td><span class="mut" style="font-size:11px">${esc((v.item_status||'').toLowerCase())}</span></td></tr>`; }).join('') + '</table></div>';
+  } else {
+    // ---- cookies: vendas cuja compra foi em dia posterior ao clique
+    const faixas = [0,1,2,3,4,5,6,7]; const fx = faixas.map(()=>({c:0,q:0}));
+    const porCamp = new Map();
+    for (const v of ok) { const d = diasClique(v); if (d === null) continue; const i = Math.min(d,7); fx[i].c += +v.comissao; fx[i].q += +v.qty;
+      const k = v.sub1 || '(sem sub ID)'; const c = porCamp.get(k) || {n:k, mesmo:0, ck:0, q:0, ultClique:''}; if (d===0) c.mesmo += +v.comissao; else { c.ck += +v.comissao; c.q += +v.qty; } if ((v.click_time||'') > c.ultClique) c.ultClique = v.click_time; porCamp.set(k, c); }
+    const tot = fx.reduce((a,f)=>a+f.c,0) || 1, totCk = tot - fx[0].c;
+    const camps = [...porCamp.values()].filter(c=>c.ck>0).sort((a,b)=>b.ck-a.ck);
+    const ativa = n => STATUS[n.toLowerCase()]?.effective_status === 'ACTIVE';
+    $('#prodResumo').textContent = `Cookie = compra feita em um dia depois do clique (o link da Shopee vale por até 7 dias) · ${per}`;
+    $('#prodLista').innerHTML = `<div class="grid g4">${kpi('COMISSÃO MESMO DIA', brl(liqS(fx[0].c)), pct(fx[0].c/tot)+' do total')}${kpi('COMISSÃO DE COOKIE', brl(liqS(totCk)), pct(totCk/tot)+' do total', 'gold')}${kpi('UNIDADES DE COOKIE', int(fx.slice(1).reduce((a,f)=>a+f.q,0)))}${kpi('CAMPANHAS COM COOKIE', int(camps.length))}</div>
+      <div class="card mt"><h2>Quantos dias depois do clique a pessoa comprou</h2>${fx.map((f,i)=>`<div class="ck"><b>${i===0?'Mesmo dia':i===7?'7+ dias':'+'+i+(i===1?' dia':' dias')}</b><div class="bar"><i style="width:${(f.c/tot*100).toFixed(1)}%"></i></div><span>${brl(liqS(f.c))} · ${pct(f.c/tot)}</span></div>`).join('')}</div>
+      <div class="card mt"><h2>Cookies por campanha</h2><div class="mut" style="font-size:12px;margin-bottom:6px">Campanhas pausadas que ainda aparecem aqui estão vendendo só pelos cookies dos cliques antigos.</div>
+      <div class="scroll"><table class="dtab"><tr><th>Sub ID</th><th>Mesmo dia</th><th>Cookie</th><th>% cookie</th><th>Unid. cookie</th><th>Último clique</th></tr>
+      ${camps.map(c=>`<tr><td><b>${esc(c.n)}</b>${idadeD(c.n)} ${ativa(c.n)?'<span class="tag t-BOM">ativa</span>':'<span class="tag">pausada</span>'}</td><td>${brl(liqS(c.mesmo))}</td><td class="gold"><b>${brl(liqS(c.ck))}</b></td><td>${pct(c.ck/((c.ck+c.mesmo)||1))}</td><td>${int(c.q)}</td><td>${hora(c.ultClique)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Sem vendas de cookie no período</td></tr>'}</table></div></div>`;
+  }
+}
+let PRODCAMPS = [];
+$('#prodLista').addEventListener('click', e => {
+  if (prodModo !== 'camp' || e.target.closest('.cc-x')) return;
+  const card = e.target.closest('.cc'); if (!card) return;
+  const ex = card.querySelector('.cc-x'); if (ex) { ex.remove(); card.classList.remove('open'); return; }
+  const c = PRODCAMPS[+card.dataset.i]; card.classList.add('open');
+  const prods = [...c.prods.values()].sort((a,b)=>b.c-a.c);
+  card.insertAdjacentHTML('beforeend', `<div class="cc-x"><div class="mini"><div><small>Pedidos</small><b>${int(c.ped.size)}</b></div><div><small>Unidades</small><b>${int(c.q)}</b></div><div><small>Produtos</small><b>${prods.length}</b></div></div>
+    ${prods.map(p=>`<div style="border-top:1px solid var(--line);padding:10px 0">
+      <a href="https://shopee.com.br/search?keyword=${encodeURIComponent(p.n)}" target="_blank" rel="noopener" style="color:inherit;font-weight:700;font-size:14px;text-decoration:none">${esc(p.n)} ↗</a>
+      <div class="mut" style="font-size:11px">${esc(p.loja||'')}</div>
+      <div class="mini" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 0">
+        <div><small>Vendas</small><b>${int(p.q)}</b></div><div><small>V. diretas</small><b>${int(p.vd)}</b></div><div><small>Comissão</small><b class="pos">${brl(liqS(p.c))}</b></div>
+        <div><small>GMV</small><b>${brl(p.g)}</b></div><div><small>Taxa total</small><b>${pct(p.g ? p.c/p.g : 0)}</b></div><div><small>Última venda</small><b>${fmtD(p.ult)}</b></div>
+      </div></div>`).join('')}</div>`);
+});
+$('#prodModo').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  document.querySelectorAll('#prodModo .chip').forEach(c => c.classList.toggle('on', c === b));
+  prodModo = b.dataset.m; renderProd();
+});
 $('#prodBusca').addEventListener('input', renderProd); $('#prodOrdem').addEventListener('change', renderProd);
 
 function renderLog(log) {
@@ -595,7 +676,7 @@ async function carregarML() {
   $('#mlKpis').innerHTML = [kpi('COMISSÃO', brl(s.comLiq), 'Bruto: '+brl(s.comissao), 'pos'), kpi('CUSTO', brl(s.custoTot), 'Bruto: '+brl(s.custo), 'neg'), kpi('LUCRO', brl(s.lucro), '', sgn(s.lucro)), kpi('ROAS', xx(s.roas), int(s.pedidos)+' unidades', 'gold')].join('');
   $('#mlResumo').textContent = `${MLCAMPS.length} campanhas do Mercado Livre · ${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''} · toque para ver o dia a dia`;
   $('#mlLista').innerHTML = MLCAMPS.map((c,i) => `<div class="cc" data-i="${i}">
-      <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span> ${c.status==='ACTIVE'?'<span class="tag t-BOM">● ativa</span>':c.custo?'<span class="tag">pausada</span>':'<span class="tag t-ORGANICO">orgânico</span>'}</div>
+      <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span>${idadeD(c.nome)} ${c.status==='ACTIVE'?'<span class="tag t-BOM">● ativa</span>':c.custo?'<span class="tag">pausada</span>':'<span class="tag t-ORGANICO">orgânico</span>'}</div>
         <span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span></div>
       <div class="cc-m"><div><small>Custo</small><b class="neg">${brl(c.custoTot)}</b></div><div><small>Comissão</small><b class="pos">${brl(c.comLiq)}</b></div>
         <div><small>Lucro</small><b class="${sgn(c.lucro)}">${brl(c.lucro)}</b></div><div class="sp"><small>Tendência</small>${spark(c.rows)}</div></div>
