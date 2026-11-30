@@ -279,8 +279,8 @@ function calcPeriodo() {
   if (periodo === 'ultimo') { ini = fim = u; }
   else if (periodo === '1') { ini = fim = h; }
   else if (periodo === 'ontem') { ini = fim = addDias(h,-1); }
-  else if (periodo === '3') { ini = addDias(h,-2); fim = h; }
-  else if (periodo === '7') { ini = addDias(h,-6); fim = h; }
+  else if (periodo === '3') { ini = addDias(u,-2); fim = u; }
+  else if (periodo === '7') { ini = addDias(u,-6); fim = u; }
   else if (periodo === 'mes') { ini = h.slice(0,8)+'01'; fim = u < ini ? h : u; }
   else { ini = $('#dIni').value || h; fim = $('#dFim').value || h; if (ini > fim) [ini, fim] = [fim, ini]; }
 }
@@ -328,7 +328,7 @@ async function carregar() {
     const mlNomes = ['NB Mercado Livre', ...st.filter(s => s.conta === 'act_1416335859878771' && s.effective_status === 'ACTIVE').map(s => s.name)];
     $('#mlCamps').innerHTML = [...new Set(mlNomes)].map(n => `<option value="${esc(n)}">`).join('');
     // último dia em que a Shopee já liberou vendas (o relatório dela chega com atraso)
-    ULT = linhas.filter(r => +r.comissao > 0 && r.dia <= h).reduce((m, r) => r.dia > m ? r.dia : m, '') || addDias(h,-1);
+    ULT = linhas.filter(r => (+r.comissao - +(r.comissao_ml||0)) > 0 && r.dia <= h).reduce((m, r) => r.dia > m ? r.dia : m, '') || addDias(h,-1);
     calcPeriodo();
     $('#chipUlt').textContent = 'Último dia (' + fmtD(ULT) + ')';
     ROWS = linhas.filter(r => r.dia >= ini && r.dia <= fim);
@@ -349,7 +349,7 @@ function kpi(lab, val, sub, cls='') { return `<div class="card kpi"><div class="
 
 function render() {
   const s = soma(ROWS);
-  const labs = {'ultimo':'Último dia ('+fmtD(ini)+')','1':'Hoje','ontem':'Ontem','3':'Últimos 3 dias','7':'Últimos 7 dias','mes':'Este mês'};
+  const labs = {'ultimo':'Último dia ('+fmtD(ini)+')','1':'Hoje','ontem':'Ontem','3':'3 dias ('+fmtD(ini)+' a '+fmtD(fim)+')','7':'7 dias ('+fmtD(ini)+' a '+fmtD(fim)+')','mes':'Este mês ('+fmtD(ini)+' a '+fmtD(fim)+')'};
   $('#heroLab').textContent = labs[periodo] || `${fmtD(ini)} a ${fmtD(fim)}`;
   $('#heroLucro').textContent = brl(s.lucro); $('#heroLucro').className = 'big ' + sgn(s.lucro);
   $('#heroRoas').textContent = xx(s.roas); $('#heroPed').textContent = int(s.pedidos);
