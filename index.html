@@ -125,6 +125,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
     <div id="customRange" class="grid g2" hidden style="max-width:420px;margin-bottom:12px">
       <div><label for="dIni">De</label><input type="date" id="dIni"></div>
       <div><label for="dFim">Até</label><input type="date" id="dFim"></div>
+      <button class="btn pri" id="btnPer" type="button" style="grid-column:1/-1">Ver período</button>
     </div>
 
     <div id="aviso" class="card" hidden style="margin-bottom:12px;border-color:var(--gold);background:var(--gold2);font-size:14px"></div>
@@ -745,7 +746,7 @@ $('#ops').addEventListener('click', e => {
   try { localStorage.setItem('tk_op', OP); } catch (_) {}
   carregar();
 });
-$('#dIni').addEventListener('change', carregar); $('#dFim').addEventListener('change', carregar);
+{ let tPer; const agenda = () => { clearTimeout(tPer); tPer = setTimeout(carregar, 600); }; for (const id of ['#dIni','#dFim']) for (const ev of ['change','input','blur']) $(id).addEventListener(ev, agenda); $('#btnPer').addEventListener('click', () => { clearTimeout(tPer); carregar(); }); }
 $('#campFilter').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   document.querySelectorAll('#campFilter .chip').forEach(c => c.classList.toggle('on', c === b));
