@@ -222,6 +222,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
         <form id="cfgForm">
           <label for="cImpS">Imposto sobre a comissão Shopee (%)</label><input id="cImpS" inputmode="decimal">
           <label for="cImpM">Imposto sobre o gasto Meta (%)</label><input id="cImpM" inputmode="decimal">
+          <label for="cImpML">Imposto sobre a comissão Mercado Livre (%)</label><input id="cImpML" inputmode="decimal">
           <label for="cRoas">Meta de ROAS (x)</label><input id="cRoas" inputmode="decimal">
           <label for="cGmv">Meta de GMV mensal (R$)</label><input id="cGmv" inputmode="decimal">
           <button class="btn pri mt" type="submit">Salvar ajustes</button>
@@ -265,7 +266,7 @@ const addDias = (d, n) => { const t = new Date(d+'T12:00:00Z'); t.setUTCDate(t.g
 const fmtD = d => d.slice(8,10)+'/'+d.slice(5,7);
 const toast = (m, ms=3000) => { const t=$('#toast'); t.textContent=m; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', ms); };
 
-let CFG = {imposto_shopee:.10, imposto_meta:.1383, meta_roas:1.3, meta_gmv_mensal:0};
+let CFG = {imposto_shopee:.10, imposto_meta:.1384, imposto_ml:0, meta_roas:1.3, meta_gmv_mensal:0};
 let MLSET = new Set(), BASE = null, ROWS = [], MES = [], CANAIS = [], STATUS = {}, periodo = 'ultimo', campFiltro = 'ativas', ULT = null;
 let ini, fim;
 
@@ -289,8 +290,9 @@ function calcPeriodo() {
 
 function soma(rows) {
   const s = {custo:0, comissao:0, gmv:0, pedidos:0, cliques:0, impressoes:0, vd:0};
-  for (const r of rows) { s.custo+=+r.custo; s.comissao+=+r.comissao; s.gmv+=+r.gmv; s.pedidos+=+r.pedidos; s.cliques+=+r.cliques; s.impressoes+=+r.impressoes; s.vd+=+r.vendas_diretas; }
-  s.comLiq = s.comissao*(1-CFG.imposto_shopee); s.custoTot = s.custo*(1+CFG.imposto_meta);
+  s.comML = 0; for (const r of rows) { s.comML+=+(r.comissao_ml||0); s.custo+=+r.custo; s.comissao+=+r.comissao; s.gmv+=+r.gmv; s.pedidos+=+r.pedidos; s.cliques+=+r.cliques; s.impressoes+=+r.impressoes; s.vd+=+r.vendas_diretas; }
+  s.comShopee = s.comissao - s.comML; s.impS = s.comShopee*CFG.imposto_shopee; s.impML = s.comML*CFG.imposto_ml;
+  s.comLiq = s.comissao - s.impS - s.impML; s.custoTot = s.custo*(1+CFG.imposto_meta);
   s.lucro = s.comLiq - s.custoTot; s.lucroBruto = s.comissao - s.custo;
   s.roas = s.custoTot ? s.comLiq/s.custoTot : 0; s.roasBruto = s.custo ? s.comissao/s.custo : 0;
   return s;
@@ -326,7 +328,7 @@ async function carregar() {
       sb.from('sync_log').select('em,fonte,ok,linhas,msg').order('id',{ascending:false}).limit(12),
       sb.from('ml_manual').select('campanha'),
     ]);
-    if (cfg.data) CFG = {imposto_shopee:+cfg.data.imposto_shopee, imposto_meta:+cfg.data.imposto_meta, meta_roas:+cfg.data.meta_roas, meta_gmv_mensal:+cfg.data.meta_gmv_mensal};
+    if (cfg.data) CFG = {imposto_shopee:+cfg.data.imposto_shopee, imposto_meta:+cfg.data.imposto_meta, imposto_ml:+(cfg.data.imposto_ml||0), meta_roas:+cfg.data.meta_roas, meta_gmv_mensal:+cfg.data.meta_gmv_mensal};
     STATUS = {}; for (const s of st) STATUS[(s.name||'').toLowerCase()] = s;
     MLSET = new Set(['acheionlineshop', ...st.filter(s => s.conta === 'act_1416335859878771').map(s => (s.name||'').toLowerCase()), ...(mln.data||[]).map(r => (r.campanha||'').toLowerCase())]);
     const mlNomes = ['acheionlineshop', ...st.filter(s => s.conta === 'act_1416335859878771' && s.effective_status === 'ACTIVE').map(s => s.name)];
@@ -387,7 +389,8 @@ function render() {
 
   $('#fluxo').innerHTML = `<div class="mut" style="border:0;font-size:12px">Sobre ${brl(s.gmv)} de GMV</div>
     <div><span>Comissão bruta</span><b>${brl(s.comissao)}</b></div>
-    <div><span>− Imposto Shopee (${pct(CFG.imposto_shopee)})</span><b class="neg">−${brl(s.comissao-s.comLiq)}</b></div>
+    <div><span>− Imposto Shopee (${pct(CFG.imposto_shopee)} de ${brl(s.comShopee)})</span><b class="neg">−${brl(s.impS)}</b></div>
+    ${s.comML ? `<div><span>− Imposto Mercado Livre (${pct(CFG.imposto_ml)} de ${brl(s.comML)})</span><b class="neg">−${brl(s.impML)}</b></div>` : ''}
     <div><span>= Comissão líquida</span><b>${brl(s.comLiq)}</b></div>
     <div><span>− Custo de anúncios</span><b class="neg">−${brl(s.custo)}</b></div>
     <div><span>− Imposto anúncios (${pct(CFG.imposto_meta)})</span><b class="neg">−${brl(s.custoTot-s.custo)}</b></div>
@@ -620,13 +623,14 @@ $('#mlForm').addEventListener('submit', async e => {
 
 $('#cfgForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const up = { imposto_shopee: parseNum($('#cImpS').value)/100, imposto_meta: parseNum($('#cImpM').value)/100, meta_roas: parseNum($('#cRoas').value), meta_gmv_mensal: parseNum($('#cGmv').value) };
+  const up = { imposto_shopee: parseNum($('#cImpS').value)/100, imposto_meta: parseNum($('#cImpM').value)/100, imposto_ml: parseNum($('#cImpML').value)/100, meta_roas: parseNum($('#cRoas').value), meta_gmv_mensal: parseNum($('#cGmv').value) };
   const { error } = await sb.from('config').update(up).eq('id',1);
   if (error) toast(error.message); else { toast('Ajustes salvos'); carregar(); }
 });
 function preencherCfg() {
   $('#cImpS').value = String(+(CFG.imposto_shopee*100).toFixed(2)).replace('.',',');
   $('#cImpM').value = String(+(CFG.imposto_meta*100).toFixed(2)).replace('.',',');
+  $('#cImpML').value = String(+(CFG.imposto_ml*100).toFixed(2)).replace('.',',');
   $('#cRoas').value = String(CFG.meta_roas).replace('.',',');
   $('#cGmv').value = String(CFG.meta_gmv_mensal).replace('.',',');
 }
