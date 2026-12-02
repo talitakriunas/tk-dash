@@ -219,6 +219,7 @@ body.priv .cc-n, body.priv .sid{filter:blur(6px);user-select:none}
       <div class="chips" id="prodModo" style="margin-top:0">
         <button class="chip on" data-m="camp">Por campanha</button><button class="chip" data-m="vendas">Vendas</button><button class="chip" data-m="cookies">Cookies</button>
       </div>
+      <div class="chips" id="prodFilter" style="margin-top:0"></div>
       <div class="grid g2" style="margin-bottom:10px" id="prodFiltros">
         <input id="prodBusca" type="search" placeholder="Buscar produto, loja ou sub ID…" aria-label="Buscar produto">
         <select id="prodOrdem" aria-label="Ordenar">
@@ -638,7 +639,7 @@ const cancelado = st => /CANCEL|UNPAID|INVALID/i.test(st||'');
 const diasClique = v => v.click_time && v.purchase_time ? Math.max(0, Math.round((new Date(new Date(v.purchase_time).toLocaleDateString('en-CA',{timeZone:TZ})+'T12:00:00Z') - new Date(new Date(v.click_time).toLocaleDateString('en-CA',{timeZone:TZ})+'T12:00:00Z'))/86400000)) : null;
 const hora = t => t ? new Date(t).toLocaleString('pt-BR',{timeZone:TZ,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
 
-let VENDAS = [], prodModo = 'camp';
+let VENDAS = [], prodModo = 'camp', prodFiltro = 'ativas';
 async function carregarProd() {
   $('#prodResumo').textContent = 'Carregando…';
   try {
@@ -652,7 +653,7 @@ function filtrarVendas() {
 }
 const liqS = c => c*(1-CFG.imposto_shopee);
 function renderProd() {
-  $('#prodFiltros').hidden = prodModo === 'cookies';
+  $('#prodFiltros').hidden = prodModo === 'cookies'; $('#prodFilter').hidden = prodModo !== 'camp';
   const per = `${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''}`;
   const vs = filtrarVendas(), ok = vs.filter(v => !cancelado(v.item_status));
   const o = $('#prodOrdem').value;
@@ -661,14 +662,20 @@ function renderProd() {
     for (const v of ok) { const k = v.sub1 || '(sem sub ID)'; const c = m.get(k) || {n:k, ped:new Set(), q:0, prods:new Map()}; c.q+=+v.qty; c.ped.add(v.order_id);
       const p = c.prods.get(v.item_name) || {n:v.item_name, loja:v.shop_name, q:0, vd:0, g:0, c:0, ult:''}; p.q+=+v.qty; if (v.attribution==='ORDERED_IN_SAME_SHOP') p.vd+=+v.qty; p.g+=+v.gmv; p.c+=+v.comissao; if (v.dia > p.ult) p.ult = v.dia; c.prods.set(v.item_name, p); m.set(k, c); }
     const met = {}; for (const c of porCampanha(ROWS)) met[c.nome.toLowerCase()] = c;
-    PRODCAMPS = [...m.values()].map(c => { const x = met[c.n.toLowerCase()] || soma([]); return {...c, custoTot:x.custoTot, comLiq:x.comLiq, lucro:x.lucro, roas:x.roas, rows:x.rows||[], comissao:x.comissao, gmv:x.gmv}; });
+    const todos = [...m.values()].filter(c => !MLSET.has(c.n.toLowerCase())).map(c => { const x = met[c.n.toLowerCase()] || soma([]); const st = STATUS[c.n.toLowerCase()];
+      const grupo = st?.effective_status === 'ACTIVE' ? 'ativas' : (st || x.custo > 0) ? 'pausadas' : 'organico';
+      return {...c, grupo, custoTot:x.custoTot, custo:x.custo, comLiq:x.comLiq, lucro:x.lucro, roas:x.roas, rows:x.rows||[], comissao:x.comissao, gmv:x.gmv}; });
+    const cont = {ativas:0, pausadas:0, organico:0, todas:todos.length}; for (const c of todos) cont[c.grupo]++;
+    $('#prodFilter').innerHTML = [['ativas','Ativas'],['pausadas','Pausadas'],['organico','Orgânico'],['todas','Todas']].map(([k,n]) => `<button class="chip${prodFiltro===k?' on':''}" data-pf="${k}">${n} <span class="mut">${cont[k]}</span></button>`).join('');
+    PRODCAMPS = todos.filter(c => prodFiltro === 'todas' || c.grupo === prodFiltro);
     const k = {c:'comLiq', q:'q', g:'gmv', d:'lucro'}[o] || 'lucro';
     PRODCAMPS.sort((a,b)=>b[k]-a[k]);
-    $('#prodResumo').textContent = `${PRODCAMPS.length} sub IDs com venda · ${per} · toque para ver os produtos vendidos`;
+    $('#prodResumo').textContent = `${PRODCAMPS.length} sub IDs · ${per} · toque no sub ID para ver os produtos vendidos`;
+    const tagG = {ativas:'<span class="tag t-BOM">● ativa</span>', pausadas:'<span class="tag">pausada</span>', organico:'<span class="tag t-ORGANICO">orgânico</span>'};
     $('#prodLista').innerHTML = PRODCAMPS.map((c,i)=>`<div class="cc" data-i="${i}">
-      <div class="cc-h"><div><span class="cc-n">${esc(c.n)}</span>${idadeD(c.n)}</div><span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span></div>
-      <div class="cc-m"><div><small>Custo</small><b class="neg">${brl(c.custoTot)}</b></div><div><small>Comissão</small><b class="pos">${brl(c.comLiq)}</b></div>
-        <div><small>Lucro</small><b class="${sgn(c.lucro)}">${brl(c.lucro)}</b></div><div class="sp"><small>Tendência</small>${spark(c.rows)}</div></div></div>`).join('') || '<div class="card empty">Nenhuma venda neste período</div>';
+      <div class="cc-h"><div><span class="cc-n">${esc(c.n)}</span>${idadeD(c.n)} ${tagG[c.grupo]}</div>${c.custo ? `<span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span>` : ''}</div>
+      <div class="cc-m"><div><small>Custo</small><b class="neg">${c.custo ? brl(c.custoTot) : '—'}</b></div><div><small>Comissão</small><b class="pos">${brl(c.custo ? c.comLiq : liqS(c.prods ? [...c.prods.values()].reduce((a,p)=>a+p.c,0) : 0))}</b></div>
+        <div><small>Lucro</small><b class="${sgn(c.lucro)}">${brl(c.lucro)}</b></div><div class="sp"><small>${c.prods.size} produto${c.prods.size>1?'s':''} · ${int(c.ped.size)} ped.</small>${spark(c.rows)}</div></div></div>`).join('') || `<div class="card empty">Nenhum sub ID ${ {ativas:'ativo', pausadas:'pausado', organico:'orgânico', todas:''}[prodFiltro] } com venda neste período</div>`;
   } else if (prodModo === 'vendas') {
     let lista = vs.slice();
     if (o !== 'd') { const k = {c:'comissao', q:'qty', g:'gmv'}[o]; lista.sort((a,b)=>b[k]-a[k]); }
@@ -710,6 +717,7 @@ $('#prodLista').addEventListener('click', e => {
         <div><small>GMV</small><b>${brl(p.g)}</b></div><div><small>Taxa total</small><b>${pct(p.g ? p.c/p.g : 0)}</b></div><div><small>Última venda</small><b>${fmtD(p.ult)}</b></div>
       </div></div>`).join('')}</div>`);
 });
+$('#prodFilter').addEventListener('click', e => { const b = e.target.closest('[data-pf]'); if (!b) return; prodFiltro = b.dataset.pf; renderProd(); });
 $('#prodModo').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   document.querySelectorAll('#prodModo .chip').forEach(c => c.classList.toggle('on', c === b));
