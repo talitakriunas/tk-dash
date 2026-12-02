@@ -258,8 +258,13 @@ body.priv .cc-n, body.priv .sid{filter:blur(6px);user-select:none}
           <label for="cImpML">Imposto sobre a comissão Mercado Livre (%)</label><input id="cImpML" inputmode="decimal">
           <label for="cRoas">Meta de ROAS (x)</label><input id="cRoas" inputmode="decimal">
           <label for="cGmv">Meta de GMV mensal (R$)</label><input id="cGmv" inputmode="decimal">
+          <label style="display:flex;gap:10px;align-items:center;margin-top:16px;color:var(--ink)"><input type="checkbox" id="cAcoes" style="width:22px;min-height:22px"> Permitir pausar/ativar e mudar orçamento pela dash</label>
+          <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="cRenomear" style="width:22px;min-height:22px"> Renomear campanhas novas com o sub ID do link</label>
+          <p class="mut" style="font-size:12px;margin:4px 0 0">Essas duas opções precisam do token da Meta com a permissão <b>ads_management</b>.</p>
           <button class="btn pri mt" type="submit">Salvar ajustes</button>
         </form>
+        <h2 class="mt">Últimas ações no Gerenciador</h2>
+        <div class="scroll"><table id="tblAcoes"></table></div>
         <p class="mut" style="font-size:13px">Classificação: <b>Campeão</b> ROAS líq. ≥ 2x · <b>Bom</b> ≥ meta · <b>Fraco</b> entre 1x e a meta · <b>Péssimo</b> &lt; 1x · <b>Em teste</b> gasto &lt; R$ 30 no período · <b>Orgânico</b> sem custo de anúncio.</p>
         <h2 class="mt">Últimas atualizações</h2>
         <div class="scroll"><table id="tblLog"></table></div>
@@ -361,11 +366,11 @@ async function carregar() {
     const [cfg, linhas, st, log, mln] = await Promise.all([
       sb.from('config').select('*').eq('id',1).maybeSingle(),
       fetchAll(() => sb.from('v_campanha_dia').select('*').gte('dia', de).lte('dia', fim > h ? fim : h).order('dia')),
-      fetchAll(() => sb.from('meta_campanhas').select('name,effective_status,daily_budget,conta')),
+      fetchAll(() => sb.from('meta_campanhas').select('campaign_id,name,effective_status,daily_budget,conta')),
       sb.from('sync_log').select('em,fonte,ok,linhas,msg').order('id',{ascending:false}).limit(12),
       sb.from('ml_manual').select('campanha'),
     ]);
-    if (cfg.data) CFG = {imposto_shopee:+cfg.data.imposto_shopee, imposto_meta:+cfg.data.imposto_meta, imposto_ml:+(cfg.data.imposto_ml||0), meta_roas:+cfg.data.meta_roas, meta_gmv_mensal:+cfg.data.meta_gmv_mensal};
+    if (cfg.data) CFG = {imposto_shopee:+cfg.data.imposto_shopee, imposto_meta:+cfg.data.imposto_meta, imposto_ml:+(cfg.data.imposto_ml||0), acoes_ativas:!!cfg.data.acoes_ativas, renomear_auto:!!cfg.data.renomear_auto, meta_roas:+cfg.data.meta_roas, meta_gmv_mensal:+cfg.data.meta_gmv_mensal};
     STATUS = {}; for (const s of st) STATUS[(s.name||'').toLowerCase()] = s;
     MLSET = new Set(['acheionlineshop', ...st.filter(s => s.conta === 'act_1416335859878771').map(s => (s.name||'').toLowerCase()), ...(mln.data||[]).map(r => (r.campanha||'').toLowerCase())]);
     const mlNomes = ['acheionlineshop', ...st.filter(s => s.conta === 'act_1416335859878771' && s.effective_status === 'ACTIVE').map(s => s.name)];
@@ -554,6 +559,30 @@ function spark(rows) {
   const cor = dd[dd.length-1] >= dd[0] ? 'var(--pos)' : 'var(--neg)';
   return `<svg class="spark" viewBox="0 0 ${W} ${H}"><line x1="0" x2="${W}" y1="${(H-2+mn*k).toFixed(1)}" y2="${(H-2+mn*k).toFixed(1)}" stroke="var(--line)"/><polyline points="${pts}" fill="none" stroke="${cor}" stroke-width="2"/></svg>`;
 }
+function controles(c) {
+  const st = STATUS[c.nome.toLowerCase()];
+  if (!CFG.acoes_ativas || !st?.campaign_id) return '';
+  const ativa = st.effective_status === 'ACTIVE';
+  return `<div class="card" style="padding:10px;margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center" data-cid="${esc(st.campaign_id)}">
+    <button class="btn" type="button" data-act="status" data-v="${ativa?'PAUSED':'ACTIVE'}">${ativa?'⏸ Pausar':'▶ Ativar'}</button>
+    <span class="mut" style="font-size:13px">Orçamento/dia R$</span><input data-orc inputmode="decimal" value="${st.daily_budget ? String(st.daily_budget).replace('.',',') : ''}" placeholder="—" style="width:110px;min-height:40px;padding:6px 10px">
+    <button class="btn" type="button" data-act="orcamento">Salvar orçamento</button></div>`;
+}
+async function executaAcao(b) {
+  const box = b.closest('[data-cid]'); const cid = box.dataset.cid, acao = b.dataset.act;
+  const valor = acao === 'status' ? b.dataset.v : box.querySelector('[data-orc]').value.trim();
+  if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.dataset.txt = b.textContent; b.textContent = acao === 'status' ? (valor === 'PAUSED' ? 'Confirmar pausa?' : 'Confirmar ativação?') : `Confirmar R$ ${valor}?`; setTimeout(() => { if (b.dataset.ok === '1') { b.dataset.ok = ''; b.textContent = b.dataset.txt; } }, 5000); return; }
+  b.dataset.ok = ''; b.disabled = true; b.textContent = 'Enviando…';
+  const { data: id, error } = await sb.rpc('acao_meta', { p_campaign: cid, p_acao: acao, p_valor: valor });
+  if (error) { toast(error.message, 6000); b.disabled = false; b.textContent = b.dataset.txt; return; }
+  for (let i = 0; i < 15; i++) {
+    await new Promise(r => setTimeout(r, 1500));
+    const { data } = await sb.from('acoes_meta').select('ok,msg').eq('id', id).maybeSingle();
+    if (data && data.ok !== null) { toast((data.ok ? '✅ ' : '⚠️ ') + data.msg, 6000); break; }
+  }
+  b.disabled = false; carregar();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { e.stopPropagation(); executaAcao(b); } }, true);
 let CAMPS = [];
 function renderCamp() {
   const todas = porCampanha(ROWS.filter(r => !MLSET.has(r.campanha.toLowerCase())));
@@ -582,7 +611,7 @@ function abrirCamp(card) {
       <div><small>V. diretas</small><b>${int(c.vd)}</b></div><div><small>Custo/pedido</small><b>${brl(c.pedidos?c.custoTot/c.pedidos:0)}</b></div><div><small>ROAS bruto</small><b>${xx(c.roasBruto)}</b></div>
       <div><small>Orçamento/dia</small><b>${c.budget?brl(c.budget):'—'}</b></div><div><small>GMV</small><b>${brl(c.gmv)}</b></div><div><small>Cliques</small><b>${int(c.cliques)}</b></div>
     </div>
-    <div class="rec"><span class="tag t-${c.classe}">${NOMES[c.classe]}</span><span class="mut">Sugestão: ${REC[c.classe]}</span></div>
+    ${controles(c)}<div class="rec"><span class="tag t-${c.classe}">${NOMES[c.classe]}</span><span class="mut">Sugestão: ${REC[c.classe]}</span></div>
     <div class="scroll"><table class="dtab"><tr><th>Data</th><th>Custo</th><th>Custo bruto</th><th>Comissão</th><th>Lucro</th><th>ROAS</th><th>CPC</th><th>Cliques</th><th>CPP</th><th>Pedidos</th><th>V. dir.</th><th>GMV</th></tr>
     ${dias.map(d=>`<tr><td><b>${fmtD(d.d)}</b> <span class="mut">${diaSem(d.d)}</span></td><td class="neg">${brl(d.custoTot)}</td><td>${brl(d.custo)}</td><td class="pos">${brl(d.comLiq)}</td><td class="${sgn(d.lucro)}"><b>${brl(d.lucro)}</b></td>
       <td><span class="pill ${pillCls(d.roas)}" style="font-size:12px">${xx(d.roas)}</span></td><td>${brl(d.cliques?d.custoTot/d.cliques:0)}</td><td>${int(d.cliques)}</td><td>${brl(d.pedidos?d.custoTot/d.pedidos:0)}</td><td>${int(d.pedidos)}</td><td>${int(d.vd)}</td><td>${brl(d.gmv)}</td></tr>`).join('')}
@@ -720,7 +749,7 @@ function abrirML(card) {
       <div><small>CPC</small><b>${brl(c.cliques?c.custoTot/c.cliques:0)}</b></div><div><small>CTR</small><b>${pct(c.impressoes?c.cliques/c.impressoes:0)}</b></div><div><small>Unidades</small><b>${int(c.pedidos)}</b></div>
       <div><small>Custo/unidade</small><b>${brl(c.pedidos?c.custoTot/c.pedidos:0)}</b></div><div><small>ROAS bruto</small><b>${xx(c.roasBruto)}</b></div><div><small>Orçamento/dia</small><b>${c.budget?brl(c.budget):'—'}</b></div>
     </div>
-    <div class="rec"><span class="tag t-${c.classe}">${NOMES[c.classe]}</span><span class="mut">Sugestão: ${REC[c.classe]}</span></div>
+    ${controles(c)}<div class="rec"><span class="tag t-${c.classe}">${NOMES[c.classe]}</span><span class="mut">Sugestão: ${REC[c.classe]}</span></div>
     <div class="scroll"><table class="dtab"><tr><th>Data</th><th>Custo</th><th>Comissão</th><th>Lucro</th><th>ROAS</th><th>CPC</th><th>Cliques</th><th>Unid.</th><th></th></tr>
     ${dias.map(d=>`<tr><td><b>${fmtD(d.d)}</b> <span class="mut">${diaSem(d.d)}</span></td><td class="neg">${brl(d.custoTot)}</td><td class="pos">${brl(d.comLiq)}</td><td class="${sgn(d.lucro)}"><b>${brl(d.lucro)}</b></td>
       <td><span class="pill ${pillCls(d.roas)}" style="font-size:12px">${xx(d.roas)}</span></td><td>${brl(d.cliques?d.custoTot/d.cliques:0)}</td><td>${int(d.cliques)}</td><td>${int(d.pedidos)}</td>
@@ -747,7 +776,7 @@ $('#mlForm').addEventListener('submit', async e => {
 
 $('#cfgForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const up = { imposto_shopee: parseNum($('#cImpS').value)/100, imposto_meta: parseNum($('#cImpM').value)/100, imposto_ml: parseNum($('#cImpML').value)/100, meta_roas: parseNum($('#cRoas').value), meta_gmv_mensal: parseNum($('#cGmv').value) };
+  const up = { imposto_shopee: parseNum($('#cImpS').value)/100, imposto_meta: parseNum($('#cImpM').value)/100, imposto_ml: parseNum($('#cImpML').value)/100, meta_roas: parseNum($('#cRoas').value), meta_gmv_mensal: parseNum($('#cGmv').value), acoes_ativas: $('#cAcoes').checked, renomear_auto: $('#cRenomear').checked };
   const { error } = await sb.from('config').update(up).eq('id',1);
   if (error) toast(error.message); else { toast('Ajustes salvos'); carregar(); }
 });
@@ -757,6 +786,10 @@ function preencherCfg() {
   $('#cImpML').value = String(+(CFG.imposto_ml*100).toFixed(2)).replace('.',',');
   $('#cRoas').value = String(CFG.meta_roas).replace('.',',');
   $('#cGmv').value = String(CFG.meta_gmv_mensal).replace('.',',');
+  $('#cAcoes').checked = !!CFG.acoes_ativas; $('#cRenomear').checked = !!CFG.renomear_auto;
+  sb.from('acoes_meta').select('criado_em,acao,valor,ok,msg').order('id',{ascending:false}).limit(10).then(({data}) => {
+    $('#tblAcoes').innerHTML = '<tr><th>Quando</th><th>Ação</th><th>Resultado</th></tr>' + (data||[]).map(a => `<tr><td>${new Date(a.criado_em).toLocaleString('pt-BR',{timeZone:TZ,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(a.acao)}</td><td class="${a.ok===false?'neg':a.ok?'pos':'mut'}" style="white-space:normal;text-align:left">${esc(a.msg || 'aguardando…')}</td></tr>`).join('');
+  });
 }
 
 $('#periods').addEventListener('click', e => {
