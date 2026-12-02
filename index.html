@@ -72,6 +72,29 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
 .funnel>div{margin:8px 0}.funnel .bar{height:26px;border-radius:8px}.funnel .bar>i{border-radius:8px}
 .empty{padding:30px;text-align:center;color:var(--mut)}
 .mt{margin-top:12px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+.ico{width:44px;height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.ico svg{width:20px;height:20px}
+body.priv .cc-n, body.priv .sid{filter:blur(6px);user-select:none}
+.rangeWrap{position:relative;max-width:420px;margin-bottom:12px}
+.cal{position:absolute;z-index:20;top:52px;left:0;width:320px;max-width:calc(100vw - 28px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+.cal-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:800;text-transform:capitalize}
+.cal-h button{border:0;background:none;font-size:20px;width:40px;height:40px;cursor:pointer;border-radius:10px}
+.cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cal-g span{font-size:11px;color:var(--mut);font-weight:700;padding:4px 0}
+.cal-g button{border:0;background:none;height:38px;border-radius:9px;cursor:pointer;font-weight:600}
+.cal-g button:disabled{opacity:.3;cursor:default}
+.cal-g button.in{background:var(--gold2)}.cal-g button.ed{background:var(--gold);color:#1a1405}
+.cal-f{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:13px}
+.navlogo{display:none}
+@media(min-width:900px){
+  body{padding-bottom:0;padding-left:210px}
+  nav.tabs{top:0;bottom:0;right:auto;width:210px;flex-direction:column;justify-content:flex-start;gap:4px;border-top:0;border-right:1px solid var(--line);padding:18px 12px}
+  nav.tabs button{flex:0 0 auto;display:flex;align-items:center;gap:12px;text-align:left;font-size:14px;padding:10px 14px;min-height:46px}
+  nav.tabs svg{margin:0}
+  .navlogo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;padding:4px 8px 18px}
+  .navlogo img{width:36px;height:36px;border-radius:10px}
+}
 .dx{display:inline-block;font-size:11px;font-weight:800;padding:2px 7px;border-radius:7px;background:var(--ink);color:var(--bg);margin-left:4px;vertical-align:1px}
 .ck{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:8px;align-items:center;margin:6px 0;font-size:13px}
 .ck .bar{height:12px}
@@ -114,6 +137,8 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
       <div><h1 id="hello">Olá</h1><div class="mut" id="today"></div></div>
       <div style="display:flex;gap:8px;align-items:center">
         <span class="mut" id="lastSync" style="font-size:12px"></span>
+        <button class="btn ico" id="btnPriv" type="button" title="Ocultar sub IDs" aria-label="Ocultar sub IDs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button class="btn ico" id="btnTema" type="button" title="Tema claro/escuro" aria-label="Tema claro/escuro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
         <button class="btn" id="btnSync" type="button">Atualizar</button>
       </div>
     </div>
@@ -122,10 +147,10 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
       <button class="chip" data-p="3">3D</button><button class="chip" data-p="7">7D</button>
       <button class="chip" data-p="mes">Este mês</button><button class="chip" data-p="custom">Período</button>
     </div>
-    <div id="customRange" class="grid g2" hidden style="max-width:420px;margin-bottom:12px">
-      <div><label for="dIni">De</label><input type="date" id="dIni"></div>
-      <div><label for="dFim">Até</label><input type="date" id="dFim"></div>
-      <button class="btn pri" id="btnPer" type="button" style="grid-column:1/-1">Ver período</button>
+    <div id="customRange" class="rangeWrap" hidden>
+      <button class="btn" id="rangeBtn" type="button" style="width:100%;text-align:left">📅 <span id="rangeTxt">Escolher período</span></button>
+      <input type="hidden" id="dIni"><input type="hidden" id="dFim">
+      <div class="cal" id="cal" hidden></div>
     </div>
 
     <div id="aviso" class="card" hidden style="margin-bottom:12px;border-color:var(--gold);background:var(--gold2);font-size:14px"></div>
@@ -244,6 +269,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-ra
   </div>
 
   <nav class="tabs">
+    <div class="navlogo"><img src="icon-192.png" alt=""><span>TK Dash</span></div>
     <button class="on" data-v="v-dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Dashboard</button>
     <button data-v="v-camp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Campanhas</button>
     <button data-v="v-prod"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Produtos</button>
@@ -275,8 +301,9 @@ const fmtD = d => d.slice(8,10)+'/'+d.slice(5,7);
 const toast = (m, ms=3000) => { const t=$('#toast'); t.textContent=m; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', ms); };
 
 let CFG = {imposto_shopee:.10, imposto_meta:.1384, imposto_ml:0, meta_roas:1.3, meta_gmv_mensal:0};
-let CANAIS_ML = false, OP = 'tudo', LIN = [], PINI = '', CORTE = '', MLSET = new Set(), BASE = null, ROWS = [], MES = [], DROWS = [], DMES = [], DBASE = null, CANAIS = [], STATUS = {}, periodo = 'ultimo', campFiltro = 'ativas', ULT = null;
+let CANAIS_ML = false, OP = 'tudo', LIN = [], PINI = '', CORTE = '', MLSET = new Set(), BASE = null, ROWS = [], MES = [], DROWS = [], DMES = [], DBASE = null, CANAIS = [], STATUS = {}, periodo = 'ontem', campFiltro = 'ativas', ULT = null;
 let ini, fim;
+function setPeriodo(p, recarrega = true) { periodo = p; document.querySelectorAll('#periods .chip').forEach(c => c.classList.toggle('on', c.dataset.p === p)); $('#customRange').hidden = p !== 'custom'; if (recarrega) carregar(); }
 
 async function fetchAll(q) { // contorna o limite de 1000 linhas
   let out = [], from = 0;
@@ -427,7 +454,7 @@ function render() {
 
   const rank = [...pagas].sort((a,b)=>b.lucroBruto-a.lucroBruto).slice(0,5);
   const med = ['🥇','🥈','🥉','4º','5º'];
-  $('#ranking').innerHTML = rank.map((c,i)=>`<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${med[i]}</b> ${esc(c.nome)} <span class="mut" style="font-size:12px">ROAS ${xx(c.roasBruto)}</span></span><b class="${sgn(c.lucroBruto)}">${brl(c.lucroBruto)}</b></div>`).join('') + (rank.length ? '<div class="mut" style="font-size:12px;margin-top:6px">Valores brutos (antes de impostos), como na MGD.</div>' : '<div class="empty">Sem campanhas pagas no período</div>');
+  $('#ranking').innerHTML = rank.map((c,i)=>`<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${med[i]}</b> <span class="sid">${esc(c.nome)}</span> <span class="mut" style="font-size:12px">ROAS ${xx(c.roasBruto)}</span></span><b class="${sgn(c.lucroBruto)}">${brl(c.lucroBruto)}</b></div>`).join('') + (rank.length ? '<div class="mut" style="font-size:12px;margin-top:6px">Valores brutos (antes de impostos), como na MGD.</div>' : '<div class="empty">Sem campanhas pagas no período</div>');
 
   const cl = {}; for (const c of camps) cl[c.classe] = (cl[c.classe]||0)+1;
   const nt = camps.length || 1;
@@ -618,7 +645,7 @@ function renderProd() {
     if (o !== 'd') { const k = {c:'comissao', q:'qty', g:'gmv'}[o]; lista.sort((a,b)=>b[k]-a[k]); }
     $('#prodResumo').textContent = `${vs.length} itens vendidos · ${brl(liqS(ok.reduce((a,v)=>a+ +v.comissao,0)))} de comissão líquida · ${per}${vs.length>300?' · mostrando 300 (use a busca)':''}`;
     $('#prodLista').innerHTML = '<div class="card scroll" style="padding:6px 10px"><table class="dtab"><tr><th>Compra</th><th>Sub ID</th><th>Produto</th><th>Unid.</th><th>Comissão</th><th>GMV</th><th>Clique→compra</th><th>Status</th></tr>' +
-      lista.slice(0,300).map(v => { const d = diasClique(v); return `<tr${cancelado(v.item_status)?' style="opacity:.5"':''}><td>${hora(v.purchase_time)}</td><td><b>${esc(v.sub1||'—')}</b>${v.sub1?idadeD(v.sub1):''}</td>
+      lista.slice(0,300).map(v => { const d = diasClique(v); return `<tr${cancelado(v.item_status)?' style="opacity:.5"':''}><td>${hora(v.purchase_time)}</td><td><b class="sid">${esc(v.sub1||'—')}</b>${v.sub1?idadeD(v.sub1):''}</td>
         <td style="white-space:normal;text-align:left;min-width:220px">${esc(v.item_name)}<div class="mut" style="font-size:11px">${esc(v.shop_name||'')}${v.attribution==='ORDERED_IN_SAME_SHOP'?' · venda direta':''}</div></td>
         <td>${int(v.qty)}</td><td class="pos">${brl(liqS(+v.comissao))}</td><td>${brl(v.gmv)}</td><td>${d===null?'—':d===0?'mesmo dia':'<b class="gold">cookie '+d+'d</b>'}</td><td><span class="mut" style="font-size:11px">${esc((v.item_status||'').toLowerCase())}</span></td></tr>`; }).join('') + '</table></div>';
   } else {
@@ -635,7 +662,7 @@ function renderProd() {
       <div class="card mt"><h2>Quantos dias depois do clique a pessoa comprou</h2>${fx.map((f,i)=>`<div class="ck"><b>${i===0?'Mesmo dia':i===7?'7+ dias':'+'+i+(i===1?' dia':' dias')}</b><div class="bar"><i style="width:${(f.c/tot*100).toFixed(1)}%"></i></div><span>${brl(liqS(f.c))} · ${pct(f.c/tot)}</span></div>`).join('')}</div>
       <div class="card mt"><h2>Cookies por campanha</h2><div class="mut" style="font-size:12px;margin-bottom:6px">Campanhas pausadas que ainda aparecem aqui estão vendendo só pelos cookies dos cliques antigos.</div>
       <div class="scroll"><table class="dtab"><tr><th>Sub ID</th><th>Mesmo dia</th><th>Cookie</th><th>% cookie</th><th>Unid. cookie</th><th>Último clique</th></tr>
-      ${camps.map(c=>`<tr><td><b>${esc(c.n)}</b>${idadeD(c.n)} ${ativa(c.n)?'<span class="tag t-BOM">ativa</span>':'<span class="tag">pausada</span>'}</td><td>${brl(liqS(c.mesmo))}</td><td class="gold"><b>${brl(liqS(c.ck))}</b></td><td>${pct(c.ck/((c.ck+c.mesmo)||1))}</td><td>${int(c.q)}</td><td>${hora(c.ultClique)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Sem vendas de cookie no período</td></tr>'}</table></div></div>`;
+      ${camps.map(c=>`<tr><td><b class="sid">${esc(c.n)}</b>${idadeD(c.n)} ${ativa(c.n)?'<span class="tag t-BOM">ativa</span>':'<span class="tag">pausada</span>'}</td><td>${brl(liqS(c.mesmo))}</td><td class="gold"><b>${brl(liqS(c.ck))}</b></td><td>${pct(c.ck/((c.ck+c.mesmo)||1))}</td><td>${int(c.q)}</td><td>${hora(c.ultClique)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Sem vendas de cookie no período</td></tr>'}</table></div></div>`;
   }
 }
 let PRODCAMPS = [];
@@ -736,7 +763,7 @@ $('#periods').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   document.querySelectorAll('#periods .chip').forEach(c => c.classList.toggle('on', c === b));
   periodo = b.dataset.p; $('#customRange').hidden = periodo !== 'custom';
-  if (periodo === 'custom' && !$('#dIni').value) { $('#dFim').value = hojeSP(); $('#dIni').value = addDias(hojeSP(), -6); }
+  if (periodo === 'custom') { if (!$('#dIni').value) { $('#dFim').value = addDias(hojeSP(), -1); $('#dIni').value = addDias(hojeSP(), -7); } txtPeriodo(); abrirCal(); }
   try { localStorage.setItem('tk_p', periodo); } catch (_) {}
   carregar();
 });
@@ -746,7 +773,52 @@ $('#ops').addEventListener('click', e => {
   try { localStorage.setItem('tk_op', OP); } catch (_) {}
   carregar();
 });
-{ let tPer; const agenda = () => { clearTimeout(tPer); tPer = setTimeout(carregar, 600); }; for (const id of ['#dIni','#dFim']) for (const ev of ['change','input','blur']) $(id).addEventListener(ev, agenda); $('#btnPer').addEventListener('click', () => { clearTimeout(tPer); carregar(); }); }
+// ---- calendário de período (escolhe início e fim no mesmo lugar) ----
+{
+  let mesCal = null, selA = null, selB = null;
+  const NM = ['dom','seg','ter','qua','qui','sex','sáb'];
+  const txt = () => { const a = $('#dIni').value, b = $('#dFim').value; $('#rangeTxt').textContent = a && b ? (a === b ? fmtD(a) : `${fmtD(a)} – ${fmtD(b)}`) : 'Escolher período'; };
+  function desenha() {
+    const y = mesCal.getUTCFullYear(), m = mesCal.getUTCMonth(), h = hojeSP();
+    const prim = new Date(Date.UTC(y, m, 1)), nd = new Date(Date.UTC(y, m+1, 0)).getUTCDate();
+    let cel = NM.map(n => `<span>${n}</span>`).join('') + '<i></i>'.repeat(prim.getUTCDay()).replace(/<i><\/i>/g, '<span></span>');
+    for (let d = 1; d <= nd; d++) {
+      const ds = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const b2 = selB || selA, ed = ds === selA || ds === b2, inn = selA && b2 && ds > selA && ds < b2;
+      cel += `<button type="button" data-d="${ds}" class="${ed?'ed':inn?'in':''}" ${ds > h ? 'disabled' : ''}>${d}</button>`;
+    }
+    $('#cal').innerHTML = `<div class="cal-h"><button type="button" data-m="-1" aria-label="Mês anterior">‹</button><span>${prim.toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'})}</span><button type="button" data-m="1" aria-label="Próximo mês">›</button></div>
+      <div class="cal-g">${cel}</div><div class="cal-f"><span class="mut">${selA && !selB ? 'Agora toque no dia final' : 'Toque no dia inicial'}</span><button type="button" class="btn" data-x="1" style="min-height:36px;padding:4px 12px">Fechar</button></div>`;
+  }
+  window.abrirCal = () => { selA = $('#dIni').value || null; selB = $('#dFim').value || null; const base = selB || hojeSP(); mesCal = new Date(Date.UTC(+base.slice(0,4), +base.slice(5,7)-1, 1)); selA = null; selB = null; $('#cal').hidden = false; desenha(); };
+  $('#rangeBtn').addEventListener('click', () => $('#cal').hidden ? abrirCal() : ($('#cal').hidden = true));
+  $('#cal').addEventListener('click', e => {
+    const mb = e.target.closest('[data-m]'); if (mb) { mesCal.setUTCMonth(mesCal.getUTCMonth() + +mb.dataset.m); desenha(); return; }
+    if (e.target.closest('[data-x]')) { $('#cal').hidden = true; return; }
+    const db = e.target.closest('[data-d]'); if (!db) return;
+    const d = db.dataset.d;
+    if (!selA || selB) { selA = d; selB = null; desenha(); return; }
+    selB = d; if (selB < selA) [selA, selB] = [selB, selA];
+    $('#dIni').value = selA; $('#dFim').value = selB; txt(); desenha();
+    setTimeout(() => { $('#cal').hidden = true; carregar(); }, 250);
+  });
+  document.addEventListener('click', e => { if (!$('#cal').hidden && !e.target.closest('#customRange') && !e.target.closest('[data-p=custom]')) $('#cal').hidden = true; });
+  window.txtPeriodo = txt;
+}
+// ---- tema e modo privado ----
+{
+  const aplicaTema = t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+  let tema = null; try { tema = localStorage.getItem('tk_tema'); } catch (_) {}
+  aplicaTema(tema);
+  $('#btnTema').addEventListener('click', () => {
+    const atual = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const novo = atual === 'dark' ? 'light' : 'dark'; aplicaTema(novo); try { localStorage.setItem('tk_tema', novo); } catch (_) {}
+  });
+  let priv = false; try { priv = localStorage.getItem('tk_priv') === '1'; } catch (_) {}
+  const aplicaPriv = () => { document.body.classList.toggle('priv', priv); $('#btnPriv').style.background = priv ? 'var(--gold)' : ''; $('#btnPriv').title = priv ? 'Mostrar sub IDs' : 'Ocultar sub IDs'; };
+  aplicaPriv();
+  $('#btnPriv').addEventListener('click', () => { priv = !priv; try { localStorage.setItem('tk_priv', priv ? '1' : '0'); } catch (_) {} aplicaPriv(); });
+}
 $('#campFilter').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   document.querySelectorAll('#campFilter .chip').forEach(c => c.classList.toggle('on', c === b));
@@ -757,7 +829,8 @@ document.querySelector('nav.tabs').addEventListener('click', e => {
   const eraML = modoML();
   document.querySelectorAll('nav.tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === b.dataset.v));
-  if (eraML !== modoML()) carregar();
+  if (b.dataset.v === 'v-camp' && periodo !== '7') { setPeriodo('7'); }
+  else if (eraML !== modoML()) carregar();
   else if (b.dataset.v === 'v-ml') carregarML();
   if (b.dataset.v === 'v-prod') carregarProd();
   if (b.dataset.v === 'v-cfg') preencherCfg();
@@ -788,7 +861,7 @@ async function iniciar() {
   $('#today').textContent = new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:TZ});
   $('#mlDia').value = hojeSP();
   try { const o = localStorage.getItem('tk_op'); if (['tudo','shopee','ml'].includes(o)) { OP = o; document.querySelectorAll('#ops .chip').forEach(c => c.classList.toggle('on', c.dataset.o === o)); } } catch (_) {}
-  try { const p = localStorage.getItem('tk_p'); if (p && p !== 'custom' && p !== '1') { periodo = p; document.querySelectorAll('#periods .chip').forEach(c => c.classList.toggle('on', c.dataset.p === p)); } } catch (_) {}
+  setPeriodo('ontem', false);
   carregar();
   setInterval(carregar, 10*60*1000);
 }
