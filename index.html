@@ -550,7 +550,7 @@ function chartCCL(serie) {
 }
 
 const REC = {CAMPEAO:'Escalar 20–30%', BOM:'Escalar com cuidado 10–15%', FRACO:'Manter e testar criativo novo', PESSIMO:'Pausar ou trocar criativo', TESTE:'Aguardar mais dados', ORGANICO:'Venda sem custo de anúncio', PAUSADA:'Campanha pausada no Meta'};
-const pillCls = r => r >= CFG.meta_roas ? 'p-pos' : r >= 1 ? 'p-mid' : 'p-neg';
+const pillCls = r => r >= 1 ? 'p-pos' : r >= 0.8 ? 'p-mid' : 'p-neg'; // verde ≥1, ocre 0,80–0,99, vermelho <0,80
 const DS = ['dom','seg','ter','qua','qui','sex','sáb'];
 const diaSem = d => DS[new Date(d+'T12:00:00Z').getUTCDay()];
 function spark(rows) {
