@@ -372,7 +372,7 @@ async function carregar() {
       sb.from('ml_manual').select('campanha'),
     ]);
     if (cfg.data) CFG = {imposto_shopee:+cfg.data.imposto_shopee, imposto_meta:+cfg.data.imposto_meta, imposto_ml:+(cfg.data.imposto_ml||0), acoes_ativas:!!cfg.data.acoes_ativas, renomear_auto:!!cfg.data.renomear_auto, meta_roas:+cfg.data.meta_roas, meta_gmv_mensal:+cfg.data.meta_gmv_mensal};
-    STATUS = {}; for (const s of st) STATUS[(s.name||'').toLowerCase()] = s;
+    STATUS = {}; const OVR = lerOvr(); for (const s of st) { const o = OVR[s.campaign_id]; STATUS[(s.name||'').toLowerCase()] = o ? {...s, ...o.v} : s; }
     MLSET = new Set(['acheionlineshop', ...st.filter(s => s.conta === 'act_1416335859878771').map(s => (s.name||'').toLowerCase()), ...(mln.data||[]).map(r => (r.campanha||'').toLowerCase())]);
     const mlNomes = ['acheionlineshop', ...st.filter(s => s.conta === 'act_1416335859878771' && s.effective_status === 'ACTIVE').map(s => s.name)];
     $('#mlCamps').innerHTML = [...new Set(mlNomes)].map(n => `<option value="${esc(n)}">`).join('');
@@ -569,6 +569,9 @@ function controles(c) {
     <span class="mut" style="font-size:13px">Orçamento/dia R$</span><input data-orc inputmode="decimal" value="${st.daily_budget ? String(st.daily_budget).replace('.',',') : ''}" placeholder="—" style="width:110px;min-height:40px;padding:6px 10px">
     <button class="btn" type="button" data-act="orcamento">Salvar orçamento</button></div>`;
 }
+// mudança feita pelo dash vale na hora (o banco só atualiza na próxima sincronização)
+function lerOvr() { try { const o = JSON.parse(localStorage.getItem('tk_ovr')||'{}'), t = Date.now(); for (const k in o) if (o[k].ate < t) delete o[k]; return o; } catch { return {}; } }
+function gravaOvr(cid, v) { try { const o = lerOvr(); o[cid] = {v:{...(o[cid]?.v||{}), ...v}, ate: Date.now()+90*60000}; localStorage.setItem('tk_ovr', JSON.stringify(o)); } catch {} }
 async function executaAcao(b) {
   const box = b.closest('[data-cid]'); const cid = box.dataset.cid, acao = b.dataset.act;
   const valor = acao === 'status' ? b.dataset.v : box.querySelector('[data-orc]').value.trim();
@@ -579,7 +582,9 @@ async function executaAcao(b) {
   for (let i = 0; i < 15; i++) {
     await new Promise(r => setTimeout(r, 1500));
     const { data } = await sb.from('acoes_meta').select('ok,msg').eq('id', id).maybeSingle();
-    if (data && data.ok !== null) { toast((data.ok ? '✅ ' : '⚠️ ') + data.msg, 6000); break; }
+    if (data && data.ok !== null) { toast((data.ok ? '✅ ' : '⚠️ ') + data.msg, 6000);
+      if (data.ok) gravaOvr(cid, acao === 'status' ? {effective_status: valor} : {daily_budget: +String(valor).replace(',','.')});
+      break; }
   }
   b.disabled = false; carregar();
 }
@@ -587,6 +592,13 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-act]
 let CAMPS = [];
 function renderCamp() {
   const todas = porCampanha(ROWS.filter(r => !MLSET.has(r.campanha.toLowerCase())));
+  // campanhas da conta sem gasto no período (ex.: pausadas antigas) também aparecem, para poder reativar
+  const tem = new Set(todas.map(c => c.nome.toLowerCase()));
+  for (const st of Object.values(STATUS)) {
+    const k = (st.name||'').toLowerCase();
+    if (!k || tem.has(k) || MLSET.has(k) || st.conta === 'act_1416335859878771' || /DELETED|ARCHIVED/.test(st.effective_status||'')) continue;
+    tem.add(k); todas.push({...soma([]), nome: st.name, rows: [], status: st.effective_status, budget: st.daily_budget, classe: st.effective_status === 'ACTIVE' ? 'TESTE' : 'PAUSADA', semDados: true});
+  }
   const ehAtiva = c => c.status === 'ACTIVE';
   const ehOrg = c => !c.custo && !STATUS[c.nome.toLowerCase()];
   const grupos = { ativas: todas.filter(ehAtiva), pausadas: todas.filter(c => !ehAtiva(c) && !ehOrg(c)), organico: todas.filter(ehOrg), todas };
@@ -597,7 +609,7 @@ function renderCamp() {
   $('#campResumo').textContent = `${CAMPS.length} campanhas · ${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''} · toque para ver o dia a dia`;
   $('#campLista').innerHTML = CAMPS.map((c,i) => `<div class="cc" data-i="${i}">
       <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span>${idadeD(c.nome)} ${ehAtiva(c)?'<span class="tag t-BOM">● ativa</span>':ehOrg(c)?'<span class="tag t-ORGANICO">orgânico</span>':'<span class="tag">pausada</span>'}</div>
-        <span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span></div>
+        ${c.semDados ? '<span class="mut" style="font-size:12px">sem gasto no período</span>' : `<span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span>`}</div>
       <div class="cc-m"><div><small>Custo</small><b class="neg">${brl(c.custoTot)}</b></div><div><small>Comissão</small><b class="pos">${brl(c.comLiq)}</b></div>
         <div><small>Lucro</small><b class="${sgn(c.lucro)}">${brl(c.lucro)}</b></div><div class="sp"><small>Tendência</small>${spark(c.rows)}</div></div>
     </div>`).join('') || '<div class="card empty">Nenhuma campanha neste filtro e período</div>';
@@ -614,7 +626,7 @@ function abrirCamp(card) {
     </div>
     ${controles(c)}<div class="rec"><span class="tag t-${c.classe}">${NOMES[c.classe]}</span><span class="mut">Sugestão: ${REC[c.classe]}</span></div>
     <div class="scroll"><table class="dtab"><tr><th>Data</th><th>Custo</th><th>Custo bruto</th><th>Comissão</th><th>Lucro</th><th>ROAS</th><th>CPC</th><th>Cliques</th><th>CPP</th><th>Pedidos</th><th>V. dir.</th><th>GMV</th></tr>
-    ${dias.map(d=>`<tr><td><b>${fmtD(d.d)}</b> <span class="mut">${diaSem(d.d)}</span></td><td class="neg">${brl(d.custoTot)}</td><td>${brl(d.custo)}</td><td class="pos">${brl(d.comLiq)}</td><td class="${sgn(d.lucro)}"><b>${brl(d.lucro)}</b></td>
+    ${dias.length ? '' : '<tr><td colspan="12" class="mut">Sem gasto nem vendas neste período</td></tr>'}${dias.map(d=>`<tr><td><b>${fmtD(d.d)}</b> <span class="mut">${diaSem(d.d)}</span></td><td class="neg">${brl(d.custoTot)}</td><td>${brl(d.custo)}</td><td class="pos">${brl(d.comLiq)}</td><td class="${sgn(d.lucro)}"><b>${brl(d.lucro)}</b></td>
       <td><span class="pill ${pillCls(d.roas)}" style="font-size:12px">${xx(d.roas)}</span></td><td>${brl(d.cliques?d.custoTot/d.cliques:0)}</td><td>${int(d.cliques)}</td><td>${brl(d.pedidos?d.custoTot/d.pedidos:0)}</td><td>${int(d.pedidos)}</td><td>${int(d.vd)}</td><td>${brl(d.gmv)}</td></tr>`).join('')}
     </table></div></div>`);
 }
