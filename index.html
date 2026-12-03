@@ -594,9 +594,12 @@ function renderCamp() {
   const todas = porCampanha(ROWS.filter(r => !MLSET.has(r.campanha.toLowerCase())));
   // campanhas da conta sem gasto no período (ex.: pausadas antigas) também aparecem, para poder reativar
   const tem = new Set(todas.map(c => c.nome.toLowerCase()));
+  const q0 = $('#campBusca').value.trim().toLowerCase(), lim = addDias(hojeSP(), -45);
   for (const st of Object.values(STATUS)) {
     const k = (st.name||'').toLowerCase();
     if (!k || tem.has(k) || MLSET.has(k) || st.conta === 'act_1416335859878771' || /DELETED|ARCHIVED/.test(st.effective_status||'')) continue;
+    // pausadas antigas (mais de 45 dias) só aparecem buscando pelo nome
+    if (st.effective_status !== 'ACTIVE' && !(q0 && k.includes(q0))) { const i = inicioCamp(st.name); if (!i || i < lim) continue; }
     tem.add(k); todas.push({...soma([]), nome: st.name, rows: [], status: st.effective_status, budget: st.daily_budget, classe: st.effective_status === 'ACTIVE' ? 'TESTE' : 'PAUSADA', semDados: true});
   }
   const ehAtiva = c => c.status === 'ACTIVE';
