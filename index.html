@@ -115,6 +115,14 @@ body.priv .cc-n, body.priv .sid{filter:blur(6px);user-select:none}
 .pr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .pr .n{font-weight:700;font-size:14px;line-height:1.3}.pr .s{font-size:12px;color:var(--mut)}
 .pr .v{text-align:right;white-space:nowrap}.pr .k{font-weight:800;color:var(--mut)}
+body.igv #periods,body.igv #customRange,body.igv #aviso{display:none!important}
+.igp{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;cursor:pointer}
+.igp img{width:64px;height:84px;object-fit:cover;border-radius:10px;background:var(--line)}
+.igp .lg{font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.igm{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:6px}.igm b{color:var(--ink)}
+.sw{display:flex;gap:10px;align-items:center;margin:12px 0 4px;color:var(--ink);font-weight:800}
+.sw input{width:22px;min-height:22px}
+textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font:inherit;font-size:15px;min-height:80px;color:inherit}
 @media(max-width:420px){.cc-m{grid-template-columns:repeat(3,minmax(0,1fr))}.cc-m .sp{display:none}}
 </style>
 </head>
@@ -249,6 +257,33 @@ body.priv .cc-n, body.priv .sid{filter:blur(6px);user-select:none}
       <div id="mlLista"></div>
     </section>
 
+    <!-- INSTAGRAM -->
+    <section class="view" id="v-ig">
+      <div class="chips" id="igContas" style="margin-top:0"></div>
+      <div class="grid g4" id="igKpis" style="margin-bottom:12px"></div>
+      <details class="card" id="igCfgBox" style="margin-bottom:12px">
+        <summary style="cursor:pointer;font-weight:800;min-height:28px" id="igCfgSum">Resposta automática</summary>
+        <form id="igCfg">
+          <label class="sw"><input type="checkbox" id="igAuto"> Responder comentários automaticamente</label>
+          <label for="igModo">Em quais posts</label>
+          <select id="igModo"><option value="todos">Todos os posts (qualquer comentário)</option><option value="escolhidos">Só nos posts que eu ligar</option></select>
+          <label for="igLinkPad">Link padrão (usado quando o post não tem link próprio — ex.: link da bio)</label>
+          <input id="igLinkPad" type="url" placeholder="https://…">
+          <label for="igMsgPub">Resposta no comentário</label>
+          <input id="igMsgPub" placeholder="Te mandei no direct! 💛">
+          <label for="igMsgDir">Mensagem no direct (use {link} onde entra o link)</label>
+          <textarea id="igMsgDir"></textarea>
+          <p class="mut" style="font-size:12px;margin:6px 0 0">Responde só comentários feitos <b>depois</b> de ligar. Confere a cada 3 minutos. No Instagram, em Configurações → Mensagens → Ferramentas conectadas, deixe ligado <b>Permitir acesso às mensagens</b>.</p>
+          <button class="btn pri mt" type="submit">Salvar</button>
+        </form>
+      </details>
+      <div class="row" style="margin-bottom:8px"><h2 style="margin:0">Posts e Reels</h2><button class="btn" id="igSync" type="button">Atualizar posts</button></div>
+      <div class="mut" id="igResumo" style="font-size:12px;margin-bottom:10px"></div>
+      <div id="igPosts"></div>
+      <h2 class="mt">Últimas respostas automáticas</h2>
+      <div class="card"><div class="scroll"><table id="igResp"></table></div></div>
+    </section>
+
     <!-- AJUSTES -->
     <section class="view" id="v-cfg">
       <div class="card" style="max-width:520px">
@@ -280,6 +315,7 @@ body.priv .cc-n, body.priv .sid{filter:blur(6px);user-select:none}
     <button data-v="v-camp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Campanhas</button>
     <button data-v="v-prod"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Produtos</button>
     <button data-v="v-ml"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>M. Livre</button>
+    <button data-v="v-ig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>Instagram</button>
     <button data-v="v-cfg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Ajustes</button>
   </nav>
 </div>
@@ -891,6 +927,8 @@ document.querySelector('nav.tabs').addEventListener('click', e => {
   else if (b.dataset.v === 'v-ml') carregarML();
   if (b.dataset.v === 'v-prod') carregarProd();
   if (b.dataset.v === 'v-cfg') preencherCfg();
+  document.body.classList.toggle('igv', b.dataset.v === 'v-ig');
+  if (b.dataset.v === 'v-ig') carregarIG();
   window.scrollTo(0,0);
 });
 $('#btnSync').addEventListener('click', async () => {
@@ -907,6 +945,92 @@ $('#loginForm').addEventListener('submit', async e => {
   const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
   if (error) { $('#loginErr').textContent = 'Não foi possível entrar: confira e-mail e senha.'; return; }
   iniciar();
+});
+
+// ===================== INSTAGRAM =====================
+let IGC = [], IGSEL = null, IGP = [];
+const fmtDH = t => new Date(t).toLocaleString('pt-BR',{timeZone:TZ,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+async function carregarIG() {
+  const [c, p, r] = await Promise.all([
+    sb.from('ig_contas').select('*').order('seguidores',{ascending:false}),
+    sb.from('ig_posts').select('*').order('publicado_em',{ascending:false}).limit(200),
+    sb.from('ig_respostas').select('*').order('respondido_em',{ascending:false}).limit(40),
+  ]);
+  IGC = c.data || []; IGP = p.data || [];
+  if (!IGSEL || !IGC.find(x => x.ig_id === IGSEL)) IGSEL = IGC.find(x => /achei/i.test(x.username))?.ig_id || IGC[0]?.ig_id;
+  renderIG(r.data || []);
+}
+function renderIG(resp) {
+  if (!IGC.length) { $('#igPosts').innerHTML = '<div class="card empty">Nenhuma conta do Instagram encontrada ainda. Toque em “Atualizar posts”.</div>'; return; }
+  $('#igContas').innerHTML = IGC.map(c => `<button class="chip${c.ig_id===IGSEL?' on':''}" data-ig="${c.ig_id}">@${esc(c.username)} <span class="mut">${int(c.seguidores)}</span>${c.auto?' 🤖':''}</button>`).join('');
+  const c = IGC.find(x => x.ig_id === IGSEL);
+  const posts = IGP.filter(p => p.ig_id === IGSEL);
+  const d30 = Date.now() - 30*86400000, rec = posts.filter(p => new Date(p.publicado_em) > d30);
+  const sm = k => rec.reduce((a,p) => a + (+p[k]||0), 0);
+  const respC = resp.filter(r => r.ig_id === IGSEL);
+  $('#igKpis').innerHTML = [
+    ['Seguidores', int(c.seguidores), `${int(c.posts)} posts no perfil`],
+    ['Alcance (30 dias)', int(sm('alcance')), `${rec.length} posts`],
+    ['Visualizações (30 dias)', int(sm('visualizacoes')), `${int(sm('curtidas'))} curtidas`],
+    ['Comentários (30 dias)', int(sm('comentarios')), `${int(sm('salvos'))} salvos`],
+  ].map(([l,v,s]) => `<div class="card kpi"><div class="lab">${l}</div><div class="val">${v}</div><div class="sub">${s}</div></div>`).join('');
+  $('#igCfgSum').innerHTML = `Resposta automática · ${c.auto ? '<span class="pos">ligada</span>' + (c.modo==='escolhidos'?' (posts escolhidos)':' (todos os posts)') : '<span class="mut">desligada</span>'}`;
+  $('#igAuto').checked = !!c.auto; $('#igModo').value = c.modo || 'todos';
+  $('#igLinkPad').value = c.link_padrao || ''; $('#igMsgPub').value = c.msg_publica || ''; $('#igMsgDir').value = c.msg_direct || '';
+  $('#igResumo').textContent = `${posts.length} posts mais recentes · toque no post para colocar o link do produto e ligar/desligar a resposta`;
+  const estado = p => {
+    const lig = c.auto && (c.modo === 'escolhidos' ? p.auto === 'on' : p.auto !== 'off');
+    if (!lig) return '<span class="tag">sem resposta</span>';
+    return (p.link || c.link_padrao) ? '<span class="tag t-BOM">🤖 respondendo</span>' : '<span class="tag t-PESSIMO">falta o link</span>';
+  };
+  $('#igPosts').innerHTML = posts.map((p,i) => `<div class="cc" data-i="${i}">
+    <div class="igp"><img src="${esc(p.thumb||'')}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">
+      <div><div class="row"><span style="font-weight:800;font-size:13px">${fmtDH(p.publicado_em)} · ${p.tipo==='REELS'?'Reels':p.tipo==='CAROUSEL_ALBUM'?'Carrossel':p.tipo==='VIDEO'?'Vídeo':'Foto'}</span>${estado(p)}</div>
+        <div class="lg mut">${esc(p.legenda||'(sem legenda)')}</div>
+        <div class="igm"><span>👁 <b>${int(p.visualizacoes)}</b></span><span>Alcance <b>${int(p.alcance)}</b></span><span>❤ <b>${int(p.curtidas)}</b></span><span>💬 <b>${int(p.comentarios)}</b></span><span>Salvos <b>${int(p.salvos)}</b></span></div></div></div>
+    </div>`).join('') || '<div class="card empty">Sem posts</div>';
+  $('#igResp').innerHTML = '<tr><th>Quando</th><th>Quem</th><th>Comentário</th><th>Status</th></tr>' + (respC.map(r => `<tr><td>${fmtDH(r.respondido_em)}</td><td style="text-align:left">@${esc(r.usuario)}</td><td style="text-align:left;white-space:normal">${esc((r.texto||'').slice(0,60))}</td><td style="text-align:left;white-space:normal" class="${r.ok?'pos':'neg'}">${esc(r.msg||'')}</td></tr>`).join('') || '<tr><td colspan="4" class="mut">Nenhuma resposta ainda</td></tr>');
+}
+$('#igContas').addEventListener('click', e => { const b = e.target.closest('[data-ig]'); if (!b) return; IGSEL = b.dataset.ig; carregarIG(); });
+$('#igPosts').addEventListener('click', e => {
+  if (e.target.closest('.cc-x')) return;
+  const card = e.target.closest('.cc'); if (!card) return;
+  const ex = card.querySelector('.cc-x'); if (ex) { ex.remove(); card.classList.remove('open'); return; }
+  const c = IGC.find(x => x.ig_id === IGSEL), p = IGP.filter(x => x.ig_id === IGSEL)[+card.dataset.i];
+  card.classList.add('open');
+  card.insertAdjacentHTML('beforeend', `<div class="cc-x" data-mid="${esc(p.media_id)}">
+    <label>Link do produto deste post</label><input data-l type="url" value="${esc(p.link||'')}" placeholder="${esc(c.link_padrao ? 'vazio = usa o link padrão' : 'https://…')}">
+    <label>Resposta automática neste post</label>
+    <select data-a><option value="">${c.modo==='escolhidos'?'Desligada (padrão da conta)':'Ligada (padrão da conta)'}</option><option value="on">Ligada</option><option value="off">Desligada</option></select>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" type="button" data-salvar>Salvar</button><a class="btn" href="${esc(p.permalink)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Abrir no Instagram ↗</a></div>
+    <div class="mut" style="font-size:12px;margin-top:10px;white-space:pre-wrap">${esc(p.legenda||'')}</div></div>`);
+  card.querySelector('[data-a]').value = p.auto || '';
+});
+$('#igPosts').addEventListener('click', async e => {
+  const b = e.target.closest('[data-salvar]'); if (!b) return;
+  const box = b.closest('.cc-x'), mid = box.dataset.mid;
+  const link = box.querySelector('[data-l]').value.trim() || null, auto = box.querySelector('[data-a]').value || null;
+  b.disabled = true;
+  const { error } = await sb.from('ig_posts').update({ link, auto }).eq('media_id', mid);
+  b.disabled = false;
+  if (error) { toast(error.message, 5000); return; }
+  toast('Post salvo ✅'); carregarIG();
+});
+$('#igCfg').addEventListener('submit', async e => {
+  e.preventDefault();
+  const c = IGC.find(x => x.ig_id === IGSEL); const auto = $('#igAuto').checked;
+  const upd = { auto, modo: $('#igModo').value, link_padrao: $('#igLinkPad').value.trim() || null, msg_publica: $('#igMsgPub').value.trim(), msg_direct: $('#igMsgDir').value.trim() || '{link}' };
+  if (!upd.msg_direct.includes('{link}')) upd.msg_direct += '\n{link}';
+  if (auto && !c.auto) upd.auto_desde = new Date().toISOString();
+  const { error } = await sb.from('ig_contas').update(upd).eq('ig_id', IGSEL);
+  if (error) { toast(error.message, 5000); return; }
+  toast(auto ? 'Resposta automática ligada ✅' : 'Configuração salva'); carregarIG();
+});
+$('#igSync').addEventListener('click', async () => {
+  const b = $('#igSync'); b.disabled = true; b.textContent = 'Atualizando…';
+  const { error } = await sb.rpc('ig_pedir_sync');
+  if (error) { toast(error.message); b.disabled = false; b.textContent = 'Atualizar posts'; return; }
+  setTimeout(async () => { await carregarIG(); b.disabled = false; b.textContent = 'Atualizar posts'; toast('Posts atualizados'); }, 30000);
 });
 
 function saudacao() { const h = +new Date().toLocaleString('en-US',{timeZone:TZ,hour:'numeric',hour12:false}); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
