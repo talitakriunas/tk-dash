@@ -145,7 +145,7 @@ body.priv .cc-n, body.priv .sid{filter:blur(6px);user-select:none}
     <div class="chips" id="periods">
       <button class="chip on" data-p="ultimo" id="chipUlt">Último dia</button><button class="chip" data-p="1">Hoje</button><button class="chip" data-p="ontem">Ontem</button>
       <button class="chip" data-p="3">3D</button><button class="chip" data-p="7">7D</button>
-      <button class="chip" data-p="mes">Este mês</button><button class="chip" data-p="custom">Período</button>
+      <button class="chip" data-p="mes">Este mês</button><button class="chip" data-p="mesant">Mês passado</button><button class="chip" data-p="custom">Período</button>
     </div>
     <div id="customRange" class="rangeWrap" hidden>
       <button class="btn" id="rangeBtn" type="button" style="width:100%;text-align:left">📅 <span id="rangeTxt">Escolher período</span></button>
@@ -328,6 +328,7 @@ function calcPeriodo() {
   else if (periodo === '3') { ini = addDias(u,-2); fim = u; }
   else if (periodo === '7') { ini = addDias(u,-6); fim = u; }
   else if (periodo === 'mes') { ini = h.slice(0,8)+'01'; fim = u < ini ? h : u; }
+  else if (periodo === 'mesant') { fim = addDias(h.slice(0,8)+'01', -1); ini = fim.slice(0,8)+'01'; }
   else { ini = $('#dIni').value || h; fim = $('#dFim').value || h; if (ini > fim) [ini, fim] = [fim, ini]; }
 }
 
@@ -590,16 +591,16 @@ async function executaAcao(b) {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { e.stopPropagation(); executaAcao(b); } }, true);
 let CAMPS = [];
+// último dia com gasto no período = mais ou menos quando a campanha foi pausada
+function ultGasto(c) { const d = c.rows.filter(r => +r.custo > 0).map(r => r.dia).sort().pop(); return d ? ` <span class="mut" style="font-size:12px">último gasto ${fmtD(d)}</span>` : ''; }
 function renderCamp() {
   const todas = porCampanha(ROWS.filter(r => !MLSET.has(r.campanha.toLowerCase())));
-  // campanhas da conta sem gasto no período (ex.: pausadas antigas) também aparecem, para poder reativar
+  // a lista segue o período escolhido; buscando pelo nome, aparecem também campanhas sem gasto no período (para poder reativar)
   const tem = new Set(todas.map(c => c.nome.toLowerCase()));
-  const q0 = $('#campBusca').value.trim().toLowerCase(), lim = addDias(hojeSP(), -45);
+  const q0 = $('#campBusca').value.trim().toLowerCase();
   for (const st of Object.values(STATUS)) {
     const k = (st.name||'').toLowerCase();
-    if (!k || tem.has(k) || MLSET.has(k) || st.conta === 'act_1416335859878771' || /DELETED|ARCHIVED/.test(st.effective_status||'')) continue;
-    // pausadas antigas (mais de 45 dias) só aparecem buscando pelo nome
-    if (st.effective_status !== 'ACTIVE' && !(q0 && k.includes(q0))) { const i = inicioCamp(st.name); if (!i || i < lim) continue; }
+    if (!q0 || !k.includes(q0) || tem.has(k) || MLSET.has(k) || st.conta === 'act_1416335859878771' || /DELETED|ARCHIVED/.test(st.effective_status||'')) continue;
     tem.add(k); todas.push({...soma([]), nome: st.name, rows: [], status: st.effective_status, budget: st.daily_budget, classe: st.effective_status === 'ACTIVE' ? 'TESTE' : 'PAUSADA', semDados: true});
   }
   const ehAtiva = c => c.status === 'ACTIVE';
@@ -611,7 +612,7 @@ function renderCamp() {
   CAMPS = (grupos[campFiltro] || todas).filter(c => !q || c.nome.toLowerCase().includes(q)).sort((a,b)=>b[ord]-a[ord]);
   $('#campResumo').textContent = `${CAMPS.length} campanhas · ${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''} · toque para ver o dia a dia`;
   $('#campLista').innerHTML = CAMPS.map((c,i) => `<div class="cc" data-i="${i}">
-      <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span>${idadeD(c.nome)} ${ehAtiva(c)?'<span class="tag t-BOM">● ativa</span>':ehOrg(c)?'<span class="tag t-ORGANICO">orgânico</span>':'<span class="tag">pausada</span>'}</div>
+      <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span>${idadeD(c.nome)} ${ehAtiva(c)?'<span class="tag t-BOM">● ativa</span>':ehOrg(c)?'<span class="tag t-ORGANICO">orgânico</span>':'<span class="tag">pausada</span>'}${!ehAtiva(c) && !ehOrg(c) ? ultGasto(c) : ''}</div>
         ${c.semDados ? '<span class="mut" style="font-size:12px">sem gasto no período</span>' : `<span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span>`}</div>
       <div class="cc-m"><div><small>Custo</small><b class="neg">${brl(c.custoTot)}</b></div><div><small>Comissão</small><b class="pos">${brl(c.comLiq)}</b></div>
         <div><small>Lucro</small><b class="${sgn(c.lucro)}">${brl(c.lucro)}</b></div><div class="sp"><small>Tendência</small>${spark(c.rows)}</div></div>
