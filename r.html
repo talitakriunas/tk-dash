@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer-when-downgrade">
+<title>Abrindo a Shopee…</title>
+<style>
+  html,body{margin:0;height:100%;font:16px/1.4 system-ui,sans-serif;background:#fff;color:#333}
+  .c{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+  .s{width:34px;height:34px;border:4px solid #f3d3c7;border-top-color:#ee4d2d;border-radius:50%;animation:g .8s linear infinite}
+  @keyframes g{to{transform:rotate(360deg)}}
+  a{color:#ee4d2d}
+</style>
+</head>
+<body>
+<div class="c"><div class="s"></div><div>Abrindo a Shopee…</div><a id="manual" href="https://shopee.com.br" hidden>Toque aqui se não abrir</a></div>
+<script>
+(async () => {
+  const SB = 'https://ndzmypkddvjebadivcxx.supabase.co', KEY = 'sb_publishable_-zqtlY95OhtDJNczYBz6NA_h9oQu_aC';
+  const q = new URLSearchParams(location.search);
+  const cookie = n => (document.cookie.match('(?:^|; )' + n + '=([^;]*)') || [])[1];
+  const setCookie = (n, v) => { try { document.cookie = `${n}=${v}; path=/; max-age=${90*86400}; SameSite=Lax; Secure`; } catch (_) {} };
+  const ua = navigator.userAgent || '';
+  const bot = !!navigator.webdriver || /bot|crawl|spider|slurp|facebookexternalhit|facebot|preview|headless|lighthouse|python|curl|wget/i.test(ua);
+  const fbclid = q.get('fbclid') || '';
+  let fbp = cookie('_fbp');
+  if (!fbp) { fbp = `fb.1.${Date.now()}.${Math.floor(Math.random() * 1e10)}`; setCookie('_fbp', fbp); }
+  if (fbclid && !cookie('_fbc')) setCookie('_fbc', `fb.1.${Date.now()}.${fbclid}`);
+  let destino = null;
+  const ir = () => { if (destino) location.replace(destino); };
+  setTimeout(() => { const m = document.getElementById('manual'); if (destino) m.href = destino; m.hidden = false; }, 3000);
+  try {
+    const r = await fetch(`${SB}/rest/v1/rpc/rt_clique`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${KEY}` },
+      body: JSON.stringify({ p_codigo: q.get('c') || '', p_fbclid: fbclid || null, p_fbp: fbp, p_ua: ua,
+        p_cid: q.get('cid'), p_sid: q.get('sid'), p_aid: q.get('aid'), p_pl: q.get('pl'), p_bot: bot }),
+    });
+    const j = await r.json();
+    destino = j.url || 'https://shopee.com.br';
+    if (j.pixel && !bot) { // PageView no navegador (ajuda a Meta a casar o clique com a pessoa)
+      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+      fbq('init', j.pixel); fbq('track', 'PageView');
+      setTimeout(ir, 700);
+    } else ir();
+  } catch (_) { destino = destino || 'https://shopee.com.br'; ir(); }
+})();
+</script>
+</body>
+</html>
