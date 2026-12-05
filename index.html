@@ -328,6 +328,14 @@ textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius
           <p class="mut" style="font-size:12px;margin:4px 0 0">Essas duas opções precisam do token da Meta com a permissão <b>ads_management</b>.</p>
           <button class="btn pri mt" type="submit">Salvar ajustes</button>
         </form>
+        <h2 class="mt">Ligar sub ID a uma campanha ou conjunto</h2>
+        <p class="mut" style="font-size:13px;margin:0 0 8px">Quando o sub ID das vendas é diferente do nome no Gerenciador (ex.: link do rastreamento chamado “calcapreta” e o conjunto “calcapretax0412”), ligue um ao outro aqui para as vendas contarem no lugar certo. Campanhas com <b>ABO</b> no nome aparecem por conjunto.</p>
+        <form id="apForm" class="grid g2" style="margin-bottom:8px">
+          <div><label for="apDe">Sub ID das vendas</label><input id="apDe" required placeholder="ex.: calcapreta"></div>
+          <div><label for="apPara">Nome da campanha/conjunto</label><input id="apPara" required placeholder="ex.: calcapretax0412" list="apNomes"><datalist id="apNomes"></datalist></div>
+          <div style="grid-column:1/-1"><button class="btn" type="submit">Ligar</button></div>
+        </form>
+        <div class="scroll"><table id="tblAp"></table></div>
         <h2 class="mt">Últimas ações no Gerenciador</h2>
         <div class="scroll"><table id="tblAcoes"></table></div>
         <p class="mut" style="font-size:13px">Classificação: <b>Campeão</b> ROAS líq. ≥ 2x · <b>Bom</b> ≥ meta · <b>Fraco</b> entre 1x e a meta · <b>Péssimo</b> &lt; 1x · <b>Em teste</b> gasto &lt; R$ 30 no período · <b>Orgânico</b> sem custo de anúncio.</p>
@@ -726,6 +734,9 @@ async function carregarProd() {
   $('#prodResumo').textContent = 'Carregando…';
   try {
     VENDAS = await fetchAll(() => sb.from('shopee_itens').select('dia,purchase_time,click_time,sub1,item_name,shop_name,qty,gmv,comissao,item_status,attribution,order_id').gte('dia', ini).lte('dia', fim).order('purchase_time', {ascending:false}));
+    const { data: aps } = await sb.from('apelidos').select('de,para');
+    const AP = new Map((aps||[]).map(a => [normJ(a.de), a.para]));
+    if (AP.size) for (const v of VENDAS) { const p = AP.get(normJ(v.sub1)); if (p) v.sub1 = p; }
     renderProd();
   } catch (e) { $('#prodResumo').textContent = 'Erro: ' + (e.message||e); }
 }
@@ -870,6 +881,24 @@ $('#cfgForm').addEventListener('submit', async e => {
   const { error } = await sb.from('config').update(up).eq('id',1);
   if (error) toast(error.message); else { toast('Ajustes salvos'); carregar(); }
 });
+// apelidos: sub ID das vendas -> nome da campanha/conjunto
+const normJ = t => String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+async function carregarAp() {
+  const { data } = await sb.from('apelidos').select('de,para').order('criado_em',{ascending:false});
+  $('#apNomes').innerHTML = Object.values(STATUS).filter(x => /ACTIVE/.test(x.effective_status||'')).map(x => `<option value="${esc(x.name)}">`).join('');
+  $('#tblAp').innerHTML = '<tr><th>Sub ID das vendas</th><th>Conta como</th><th></th></tr>' + ((data||[]).map(a => `<tr><td style="text-align:left">${esc(a.de)}</td><td style="text-align:left"><b>${esc(a.para)}</b></td><td><button class="btn" type="button" data-apdel="${esc(a.de)}" style="min-height:32px;padding:4px 10px">Desligar</button></td></tr>`).join('') || '<tr><td colspan="3" class="mut">Nenhuma ligação</td></tr>');
+}
+$('#apForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const { error } = await sb.from('apelidos').upsert({ de: $('#apDe').value.trim(), para: $('#apPara').value.trim() });
+  if (error) { toast(error.message, 5000); return; }
+  $('#apDe').value = ''; $('#apPara').value = ''; toast('Ligado ✅'); carregarAp(); carregar();
+});
+$('#tblAp').addEventListener('click', async e => {
+  const b = e.target.closest('[data-apdel]'); if (!b) return;
+  const { error } = await sb.from('apelidos').delete().eq('de', b.dataset.apdel);
+  if (error) toast(error.message, 5000); else { toast('Desligado'); carregarAp(); carregar(); }
+});
 function preencherCfg() {
   $('#cImpS').value = String(+(CFG.imposto_shopee*100).toFixed(2)).replace('.',',');
   $('#cImpM').value = String(+(CFG.imposto_meta*100).toFixed(2)).replace('.',',');
@@ -877,6 +906,7 @@ function preencherCfg() {
   $('#cRoas').value = String(CFG.meta_roas).replace('.',',');
   $('#cGmv').value = String(CFG.meta_gmv_mensal).replace('.',',');
   $('#cAcoes').checked = !!CFG.acoes_ativas; $('#cRenomear').checked = !!CFG.renomear_auto;
+  carregarAp();
   sb.from('acoes_meta').select('criado_em,acao,valor,ok,msg').order('id',{ascending:false}).limit(10).then(({data}) => {
     $('#tblAcoes').innerHTML = '<tr><th>Quando</th><th>Ação</th><th>Resultado</th></tr>' + (data||[]).map(a => `<tr><td>${new Date(a.criado_em).toLocaleString('pt-BR',{timeZone:TZ,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(a.acao)}</td><td class="${a.ok===false?'neg':a.ok?'pos':'mut'}" style="white-space:normal;text-align:left">${esc(a.msg || 'aguardando…')}</td></tr>`).join('');
   });
