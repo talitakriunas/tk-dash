@@ -1050,7 +1050,7 @@ $('#rtNovo').addEventListener('submit', async e => {
   if (!/^https?:\/\/(www\.)?shopee\.com\.br\//i.test(url)) { toast('Cole o link do produto que começa com https://shopee.com.br/ (abra o produto no navegador e copie o endereço). Link encurtado s.shopee não funciona aqui.', 7000); return; }
   if (!camp) { toast('Coloque o nome da campanha (só letras e números)'); return; }
   const cod = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
-  const { error } = await sb.from('rt_links').insert({ codigo: cod, campanha: camp, url_produto: url.split('#')[0] });
+  const { error } = await sb.from('rt_links').insert({ codigo: cod, campanha: camp, url_produto: url.split(/[?#]/)[0] });
   if (error) { toast(error.message, 5000); return; }
   $('#rtUrl').value = ''; $('#rtCamp').value = '';
   try { await navigator.clipboard.writeText(RT_BASE + cod + RT_MACROS); toast('Link criado e copiado (com macros) ✅', 4000); } catch { toast('Link criado ✅'); }
