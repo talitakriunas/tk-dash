@@ -671,10 +671,10 @@ function renderCamp() {
   const todas = porCampanha(ROWS.filter(r => !MLSET.has(r.campanha.toLowerCase())));
   // a lista segue o período escolhido; buscando pelo nome, aparecem também campanhas sem gasto no período (para poder reativar)
   const tem = new Set(todas.map(c => c.nome.toLowerCase()));
-  const q0 = $('#campBusca').value.trim().toLowerCase();
+  const q0 = normJ($('#campBusca').value);
   for (const st of Object.values(STATUS)) {
     const k = (st.name||'').toLowerCase();
-    if (!q0 || !k.includes(q0) || tem.has(k) || MLSET.has(k) || st.conta === 'act_1416335859878771' || /DELETED|ARCHIVED/.test(st.effective_status||'')) continue;
+    if (!q0 || !normJ(k).includes(q0) || tem.has(k) || MLSET.has(k) || st.conta === 'act_1416335859878771' || /DELETED|ARCHIVED/.test(st.effective_status||'')) continue;
     tem.add(k); todas.push({...soma([]), nome: st.name, rows: [], status: st.effective_status, budget: st.daily_budget, classe: st.effective_status === 'ACTIVE' ? 'TESTE' : 'PAUSADA', semDados: true});
   }
   const ehAtiva = c => c.status === 'ACTIVE';
@@ -682,8 +682,8 @@ function renderCamp() {
   const grupos = { ativas: todas.filter(ehAtiva), pausadas: todas.filter(c => !ehAtiva(c) && !ehOrg(c)), organico: todas.filter(ehOrg), todas };
   $('#campFilter').innerHTML = [['ativas','Ativas'],['pausadas','Pausadas'],['organico','Orgânico'],['todas','Todas']].map(([k,n]) =>
     `<button class="chip${campFiltro===k?' on':''}" data-f="${k}">${n} <span class="mut">${grupos[k].length}</span></button>`).join('');
-  const q = $('#campBusca').value.trim().toLowerCase(), ord = $('#campOrdem').value;
-  CAMPS = (grupos[campFiltro] || todas).filter(c => !q || c.nome.toLowerCase().includes(q)).sort((a,b)=>b[ord]-a[ord]);
+  const q = normJ($('#campBusca').value), ord = $('#campOrdem').value;
+  CAMPS = (grupos[campFiltro] || todas).filter(c => !q || normJ(c.nome).includes(q)).sort((a,b)=>b[ord]-a[ord]);
   $('#campResumo').textContent = `${CAMPS.length} campanhas · ${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''} · toque para ver o dia a dia`;
   $('#campLista').innerHTML = CAMPS.map((c,i) => `<div class="cc" data-i="${i}">
       <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span>${idadeD(c.nome)} ${ehAtiva(c)?'<span class="tag t-BOM">● ativa</span>':ehOrg(c)?'<span class="tag t-ORGANICO">orgânico</span>':'<span class="tag">pausada</span>'}${!ehAtiva(c) && !ehOrg(c) ? ultGasto(c) : ''}</div>
@@ -741,8 +741,8 @@ async function carregarProd() {
   } catch (e) { $('#prodResumo').textContent = 'Erro: ' + (e.message||e); }
 }
 function filtrarVendas() {
-  const q = $('#prodBusca').value.trim().toLowerCase();
-  return VENDAS.filter(v => !q || `${v.item_name} ${v.shop_name} ${v.sub1}`.toLowerCase().includes(q));
+  const q = normJ($('#prodBusca').value);
+  return VENDAS.filter(v => !q || normJ(`${v.item_name} ${v.shop_name} ${v.sub1}`).includes(q));
 }
 const liqS = c => c*(1-CFG.imposto_shopee);
 function renderProd() {
