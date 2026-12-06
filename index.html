@@ -303,7 +303,7 @@ textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius
       <details class="card" id="rtNovoBox" style="margin-bottom:12px" open>
         <summary style="cursor:pointer;font-weight:800;min-height:28px">+ Novo link</summary>
         <form id="rtNovo" class="grid g2">
-          <div><label for="rtUrl">Link do produto na Shopee</label><input id="rtUrl" type="url" required placeholder="https://shopee.com.br/…"></div>
+          <div><label for="rtUrl">Link do produto na Shopee (encurtado ou completo)</label><input id="rtUrl" type="url" required placeholder="https://s.shopee.com.br/… ou https://shopee.com.br/…"></div>
           <div><label for="rtCamp">Nome da campanha (sub ID)</label><input id="rtCamp" required placeholder="ex.: calcapreta01x05dez"></div>
           <div style="grid-column:1/-1"><button class="btn pri" type="submit">Criar link</button></div>
         </form>
@@ -1046,9 +1046,21 @@ $('#rtLista').addEventListener('click', async e => {
 });
 $('#rtNovo').addEventListener('submit', async e => {
   e.preventDefault();
-  const url = $('#rtUrl').value.trim(), camp = $('#rtCamp').value.trim().replace(/[^A-Za-z0-9]/g, '');
-  if (!/^https?:\/\/(www\.)?shopee\.com\.br\//i.test(url)) { toast('Cole o link do produto que começa com https://shopee.com.br/ (abra o produto no navegador e copie o endereço). Link encurtado s.shopee não funciona aqui.', 7000); return; }
+  let url = $('#rtUrl').value.trim(); const camp = $('#rtCamp').value.trim().replace(/[^A-Za-z0-9]/g, '');
   if (!camp) { toast('Coloque o nome da campanha (só letras e números)'); return; }
+  if (/^https?:\/\/(s\.shopee\.com\.br|shp\.ee|shope\.ee)\//i.test(url)) { // link encurtado: o servidor descobre o produto
+    const btn = e.submitter; if (btn) { btn.disabled = true; btn.textContent = 'Abrindo o link…'; }
+    let res = null;
+    try {
+      const { data: rid, error: er } = await sb.rpc('rt_resolver_iniciar', { p_url: url.split(/[?#]/)[0] });
+      if (er) throw er;
+      for (let i = 0; i < 15 && !res; i++) { await new Promise(r => setTimeout(r, 1000)); const { data } = await sb.rpc('rt_resolver_ler', { p_id: rid }); res = data; }
+    } catch (_) { res = null; }
+    if (btn) { btn.disabled = false; btn.textContent = 'Criar link'; }
+    if (!res || res === 'erro') { toast('Não consegui abrir esse link encurtado. Abra o produto no navegador e cole o endereço completo (https://shopee.com.br/…).', 7000); return; }
+    url = res;
+  }
+  if (!/^https?:\/\/(www\.)?shopee\.com\.br\//i.test(url)) { toast('Cole o link do produto da Shopee (encurtado s.shopee… ou completo https://shopee.com.br/…).', 7000); return; }
   const cod = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
   const { error } = await sb.from('rt_links').insert({ codigo: cod, campanha: camp, url_produto: url.split(/[?#]/)[0] });
   if (error) { toast(error.message, 5000); return; }
