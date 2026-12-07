@@ -127,6 +127,36 @@ body.igv #periods,body.igv #customRange,body.igv #aviso{display:none!important}
 .sw input{width:22px;min-height:22px}
 textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font:inherit;font-size:15px;min-height:80px;color:inherit}
 @media(max-width:420px){.cc-m{grid-template-columns:repeat(3,minmax(0,1fr))}.cc-m .sp{display:none}}
+.tw{overflow:auto;max-height:calc(100vh - 250px);min-height:200px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+table.ct{font-size:13px;width:100%}
+table.ct th{position:sticky;top:0;background:var(--card);z-index:2;cursor:pointer;user-select:none;padding:9px 10px}
+table.ct th.nos{cursor:default}
+table.ct th.on{color:var(--ink)}
+table.ct td{padding:8px 10px}
+table.ct td:first-child,table.ct th:first-child{position:sticky;left:0;background:var(--card);z-index:1;text-align:left}
+table.ct th:first-child{z-index:3}
+table.ct tr.cr{cursor:pointer}
+table.ct tr.cr:hover td{background:color-mix(in srgb,var(--gold) 8%,var(--card))}
+table.ct tr.cr.open td{background:var(--gold2)}
+table.ct tfoot td{position:sticky;bottom:0;background:var(--card);font-weight:800;border-top:2px solid var(--line);border-bottom:0}
+table.ct tfoot td:first-child{z-index:2}
+table.ct .tag{font-size:10.5px;padding:1px 7px}
+table.ct .pill{font-size:12px;padding:2px 8px}
+table.ct .dx{margin-left:0}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:var(--line)}
+.dot.on{background:var(--pos)}.dot.org{background:var(--gold)}
+.cn{font-weight:700;display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+@media(max-width:600px){.cn{max-width:130px}}
+tr.det-row>td{background:var(--bg)!important;white-space:normal;text-align:left;position:static!important;padding:0 0 4px}
+tr.det-row .cc-x{border:0;margin:0;padding:12px;position:sticky;left:0;max-width:min(980px,calc(100vw - 40px))}
+@media(min-width:900px){tr.det-row .cc-x{max-width:min(980px,calc(100vw - 270px))}}
+.ctb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.ctb details{position:relative}
+.ctb summary{list-style:none;cursor:pointer}.ctb summary::-webkit-details-marker{display:none}
+.colsp{position:absolute;z-index:20;top:48px;right:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 12px 32px rgba(0,0,0,.2);width:220px}
+@media(max-width:600px){.colsp{right:auto;left:0}}
+.colsp label{display:flex;gap:8px;align-items:center;margin:2px 0;color:var(--ink);font-weight:600;font-size:13px;cursor:pointer}
+.colsp input{width:18px;min-height:18px}
 </style>
 </head>
 <body>
@@ -222,6 +252,8 @@ textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius
       </div>
       <div class="chips" id="campFilter" style="margin-top:0"></div>
       <div id="reguaHoje" style="font-size:13px;margin-bottom:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div>
+      <div class="ctb"><div class="chips" id="campVis" style="margin:0"><button class="chip" data-vis="linhas" type="button">☰ Linhas</button><button class="chip" data-vis="cartoes" type="button">▦ Cartões</button></div>
+        <details id="colsBox"><summary class="btn" style="min-height:40px;padding:8px 14px">Colunas <span class="mut" id="colsN"></span></summary><div class="colsp" id="colsLista"></div></details></div>
       <div class="mut" id="campResumo" style="font-size:12px;margin-bottom:10px"></div>
       <div id="campLista"></div>
     </section>
@@ -693,18 +725,61 @@ function renderCamp() {
   CAMPS = (grupos[campFiltro] || todas).filter(c => !q || normJ(c.nome).includes(q));
   if (campFiltro !== 'regua') CAMPS.sort((a,b)=>b[ord]-a[ord]);
   $('#campResumo').textContent = `${CAMPS.length} campanhas · ${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''} · toque para ver o dia a dia`;
-  $('#campLista').innerHTML = CAMPS.map((c,i) => `<div class="cc" data-i="${i}">
+  if (VIS === 'cartoes') $('#campLista').innerHTML = CAMPS.map((c,i) => `<div class="cc" data-i="${i}">
       <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span>${tipoTag(c.nome)}${idadeD(c.nome)}${reguaTag(c.rg)} ${ehAtiva(c)?'<span class="tag t-BOM">● ativa</span>':ehOrg(c)?'<span class="tag t-ORGANICO">orgânico</span>':'<span class="tag">pausada</span>'}${!ehAtiva(c) && !ehOrg(c) ? ultGasto(c) : ''}</div>
         ${c.semDados ? '<span class="mut" style="font-size:12px">sem gasto no período</span>' : `<span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span>`}</div>
       <div class="cc-m"><div><small>Custo</small><b class="neg">${brl(c.custoTot)}</b></div><div><small>Comissão</small><b class="pos">${brl(c.comLiq)}</b></div>
         <div><small>Lucro</small><b class="${sgn(c.lucro)}">${brl(c.lucro)}</b></div><div class="sp"><small>Tendência</small>${spark(c.rows)}</div></div>
     </div>`).join('') || '<div class="card empty">Nenhuma campanha neste filtro e período</div>';
+  else renderTabela(ehAtiva, ehOrg);
+  $('#campVis').querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.vis === VIS));
+  $('#colsBox').hidden = VIS !== 'linhas';
 }
-function abrirCamp(card) {
-  const ex = card.querySelector('.cc-x'); if (ex) { ex.remove(); card.classList.remove('open'); return; }
-  const c = CAMPS[+card.dataset.i]; card.classList.add('open');
+// ---- lista em linhas (estilo planilha) ----
+let VIS = 'linhas', SORT = {k:null, dir:-1};
+try { VIS = localStorage.getItem('tk_vis') || 'linhas'; } catch {}
+const ORDEM_RG = {CORTA:0,MATA:1,REDUZ:2,ESPERA:3,SEGURA:4,ESCALA:5,VALIDOU:6,PRE:7,PASSOU:8,MANTEM:9};
+const COLS = [
+  {k:'regua', l:'Régua', on:1, asc:1, s:c => c.rg ? ORDEM_RG[c.rg.cod] : 99, v:c => c.rg ? reguaTag(c.rg).trim() : '<span class="mut">—</span>'},
+  {k:'dias', l:'Dias', on:1, asc:1, s:c => { const i = inicioCamp(c.nome); return i ? diasEntre(i, hojeSP()) : 9999; }, v:c => idadeD(c.nome) || '<span class="mut">—</span>'},
+  {k:'budget', l:'Orçamento', on:1, s:c => +c.budget||0, v:c => c.budget ? brl(c.budget) : '<span class="mut">—</span>'},
+  {k:'custoTot', l:'Custo', t:'Gasto no Meta + imposto', on:1, v:c => `<span class="neg">${brl(c.custoTot)}</span>`, tot:s => `<span class="neg">${brl(s.custoTot)}</span>`},
+  {k:'custo', l:'Custo bruto', t:'Valor gasto no Meta, sem imposto', on:0, v:c => brl(c.custo), tot:s => brl(s.custo)},
+  {k:'comLiq', l:'Comissão', t:'Comissão líquida (sem imposto)', on:1, v:c => `<span class="pos">${brl(c.comLiq)}</span>`, tot:s => `<span class="pos">${brl(s.comLiq)}</span>`},
+  {k:'lucro', l:'Lucro', on:1, v:c => `<b class="${sgn(c.lucro)}">${brl(c.lucro)}</b>`, tot:s => `<span class="${sgn(s.lucro)}">${brl(s.lucro)}</span>`},
+  {k:'roas', l:'ROAS', t:'ROAS com imposto', on:1, v:c => c.custo ? `<span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span>` : '<span class="mut">—</span>', tot:s => xx(s.roas)},
+  {k:'roasBruto', l:'ROAS bruto', on:0, v:c => c.custo ? xx(c.roasBruto) : '—', tot:s => xx(s.roasBruto)},
+  {k:'cpc', l:'CPC', t:'CPC do Meta (sem imposto), o mesmo da régua', on:1, v:c => c.cliques ? brl(c.cpc) : '—', tot:s => s.cliques ? brl(s.custo/s.cliques) : '—'},
+  {k:'pedidos', l:'Pedidos', on:1, v:c => int(c.pedidos), tot:s => int(s.pedidos)},
+  {k:'cpp', l:'Custo/pedido', on:0, v:c => c.pedidos ? brl(c.cpp) : '—', tot:s => s.pedidos ? brl(s.custoTot/s.pedidos) : '—'},
+  {k:'vd', l:'V. diretas', on:0, v:c => int(c.vd), tot:s => int(s.vd)},
+  {k:'cliques', l:'Cliques', on:1, v:c => int(c.cliques), tot:s => int(s.cliques)},
+  {k:'ctr', l:'CTR', on:0, v:c => c.impressoes ? pct(c.ctr) : '—', tot:s => s.impressoes ? pct(s.cliques/s.impressoes) : '—'},
+  {k:'gmv', l:'GMV', on:1, v:c => brl(c.gmv), tot:s => brl(s.gmv)},
+  {k:'trend', l:'Tendência', on:1, nos:1, v:c => spark(c.rows)},
+];
+let COLON = {}; try { COLON = JSON.parse(localStorage.getItem('tk_cols') || '{}'); } catch {}
+const colAtiva = c => COLON[c.k] ?? !!c.on;
+function renderCols() {
+  $('#colsLista').innerHTML = COLS.map(c => `<label><input type="checkbox" data-col="${c.k}"${colAtiva(c) ? ' checked' : ''}> ${c.l}</label>`).join('') + '<button class="btn mt" type="button" data-colreset style="width:100%;min-height:36px;padding:6px">Voltar ao padrão</button>';
+  $('#colsN').textContent = COLS.filter(colAtiva).length + '/' + COLS.length;
+}
+function renderTabela(ehAtiva, ehOrg) {
+  for (const c of CAMPS) { c.cpc = c.cliques ? c.custo/c.cliques : 0; c.cpp = c.pedidos ? c.custoTot/c.pedidos : 0; c.ctr = c.impressoes ? c.cliques/c.impressoes : 0; }
+  if (SORT.k === 'nome') CAMPS.sort((a,b) => a.nome.localeCompare(b.nome) * SORT.dir);
+  else if (SORT.k) { const col = COLS.find(x => x.k === SORT.k); const f = col.s || (c => +c[col.k] || 0); CAMPS.sort((a,b) => (f(a) - f(b)) * SORT.dir); }
+  const cols = COLS.filter(colAtiva);
+  renderCols();
+  if (!CAMPS.length) { $('#campLista').innerHTML = '<div class="card empty">Nenhuma campanha neste filtro e período</div>'; return; }
+  const seta = k => SORT.k === k ? (SORT.dir > 0 ? ' ▲' : ' ▼') : '';
+  const tot = soma(CAMPS.flatMap(c => c.rows));
+  $('#campLista').innerHTML = `<div class="tw"><table class="ct"><thead><tr><th data-sort="nome" class="${SORT.k==='nome'?'on':''}">Campanha${seta('nome')}</th>${cols.map(c => `<th data-sort="${c.k}" class="${c.nos?'nos':''}${SORT.k===c.k?' on':''}"${c.t ? ` title="${esc(c.t)}"` : ''}>${c.l}${seta(c.k)}</th>`).join('')}</tr></thead>
+    <tbody>${CAMPS.map((c,i) => `<tr class="cr" data-i="${i}"><td><span class="dot${ehAtiva(c)?' on':ehOrg(c)?' org':''}" title="${ehAtiva(c)?'Ativa':ehOrg(c)?'Orgânico':'Pausada'}"></span><span class="cn" title="${esc(c.nome)}">${esc(c.nome)}</span>${tipoTag(c.nome)}</td>${cols.map(col => `<td>${col.v(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+    <tfoot><tr><td>Total · ${CAMPS.length}</td>${cols.map(col => `<td>${col.tot ? col.tot(tot) : ''}</td>`).join('')}</tr></tfoot></table></div>`;
+}
+function detalheCamp(c) {
   const dias = c.rows.slice().sort((a,b)=>b.dia.localeCompare(a.dia)).map(r => ({...soma([r]), d:r.dia}));
-  card.insertAdjacentHTML('beforeend', `<div class="cc-x">
+  return `
     <div class="mini">
       <div><small>CPC</small><b>${brl(c.cliques?c.custoTot/c.cliques:0)}</b></div><div><small>CTR</small><b>${pct(c.impressoes?c.cliques/c.impressoes:0)}</b></div><div><small>Pedidos</small><b>${int(c.pedidos)}</b></div>
       <div><small>V. diretas</small><b>${int(c.vd)}</b></div><div><small>Custo/pedido</small><b>${brl(c.pedidos?c.custoTot/c.pedidos:0)}</b></div><div><small>ROAS bruto</small><b>${xx(c.roasBruto)}</b></div>
@@ -714,9 +789,33 @@ function abrirCamp(card) {
     <div class="scroll"><table class="dtab"><tr><th>Data</th><th>Custo</th><th>Custo bruto</th><th>Comissão</th><th>Lucro</th><th>ROAS</th><th>CPC</th><th>Cliques</th><th>CPP</th><th>Pedidos</th><th>V. dir.</th><th>GMV</th></tr>
     ${dias.length ? '' : '<tr><td colspan="12" class="mut">Sem gasto nem vendas neste período</td></tr>'}${dias.map(d=>`<tr><td><b>${fmtD(d.d)}</b> <span class="mut">${diaSem(d.d)}</span></td><td class="neg">${brl(d.custoTot)}</td><td>${brl(d.custo)}</td><td class="pos">${brl(d.comLiq)}</td><td class="${sgn(d.lucro)}"><b>${brl(d.lucro)}</b></td>
       <td><span class="pill ${pillCls(d.roas)}" style="font-size:12px">${xx(d.roas)}</span></td><td>${brl(d.cliques?d.custoTot/d.cliques:0)}</td><td>${int(d.cliques)}</td><td>${brl(d.pedidos?d.custoTot/d.pedidos:0)}</td><td>${int(d.pedidos)}</td><td>${int(d.vd)}</td><td>${brl(d.gmv)}</td></tr>`).join('')}
-    </table></div></div>`);
+    </table></div>`;
 }
-$('#campLista').addEventListener('click', e => { if (e.target.closest('.cc-x')) return; const card = e.target.closest('.cc'); if (card) abrirCamp(card); });
+function abrirCamp(card) {
+  const ex = card.querySelector('.cc-x'); if (ex) { ex.remove(); card.classList.remove('open'); return; }
+  const c = CAMPS[+card.dataset.i]; card.classList.add('open');
+  card.insertAdjacentHTML('beforeend', `<div class="cc-x">${detalheCamp(c)}</div>`);
+}
+function abrirLinha(tr) {
+  const nx = tr.nextElementSibling;
+  if (nx && nx.classList.contains('det-row')) { nx.remove(); tr.classList.remove('open'); return; }
+  const c = CAMPS[+tr.dataset.i]; tr.classList.add('open');
+  tr.insertAdjacentHTML('afterend', `<tr class="det-row"><td colspan="${tr.children.length}"><div class="cc-x">${detalheCamp(c)}</div></td></tr>`);
+}
+$('#campLista').addEventListener('click', e => {
+  if (e.target.closest('.cc-x')) return;
+  const th = e.target.closest('th[data-sort]');
+  if (th) { if (th.classList.contains('nos')) return; const k = th.dataset.sort, col = COLS.find(x => x.k === k);
+    if (SORT.k === k) SORT.dir *= -1; else SORT = {k, dir: (col?.asc || k === 'nome') ? 1 : -1};
+    renderCamp(); return; }
+  const tr = e.target.closest('tr.cr'); if (tr) { abrirLinha(tr); return; }
+  const card = e.target.closest('.cc'); if (card) abrirCamp(card);
+});
+$('#campVis').addEventListener('click', e => { const b = e.target.closest('[data-vis]'); if (!b) return; VIS = b.dataset.vis; try { localStorage.setItem('tk_vis', VIS); } catch {} renderCamp(); });
+$('#colsLista').addEventListener('change', e => { const k = e.target.dataset.col; if (!k) return; COLON[k] = e.target.checked; try { localStorage.setItem('tk_cols', JSON.stringify(COLON)); } catch {} renderCamp(); });
+$('#colsLista').addEventListener('click', e => { if (!e.target.closest('[data-colreset]')) return; COLON = {}; try { localStorage.removeItem('tk_cols'); } catch {} renderCamp(); });
+document.addEventListener('click', e => { const box = $('#colsBox'); if (box.open && !box.contains(e.target)) box.open = false; });
+$('#campOrdem').addEventListener('change', () => { SORT = {k:null, dir:-1}; });
 $('#campBusca').addEventListener('input', renderCamp); $('#campOrdem').addEventListener('change', renderCamp);
 
 // ---- idade da campanha (D0 = primeiro dia no ar) ----
