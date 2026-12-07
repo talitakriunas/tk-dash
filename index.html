@@ -201,6 +201,7 @@ table.ct td,table.ct th{padding:7px 8px}
     <!-- DASHBOARD -->
     <section class="view on" id="v-dash">
       <div class="chips" id="ops" style="margin-top:0"><span class="mut" style="align-self:center;font-size:13px;font-weight:700">Operação:</span><button class="chip on" data-o="tudo">Tudo</button><button class="chip" data-o="shopee">Shopee</button><button class="chip" data-o="ml">Mercado Livre</button></div>
+      <div class="chips" id="contas" style="margin-top:0"><span class="mut" style="align-self:center;font-size:13px;font-weight:700">Conta de anúncio:</span><button class="chip on" data-c="todas">Todas</button></div>
       <div class="card hero">
         <div class="mut" id="heroLab">Hoje</div>
         <div class="big" id="heroLucro">—</div>
@@ -510,18 +511,31 @@ async function carregar() {
 }
 
 function ehML(r) { return MLSET.has(r.campanha.toLowerCase()); }
+// filtro por conta de anúncio (CA-01, CA-03...): só campanhas daquela conta; orgânico fica de fora
+const NOMES_CONTA = { act_618218020944128: 'CA-01', act_1416335859878771: 'CA-03' };
+let CONTA = 'todas';
+try { CONTA = localStorage.getItem('tk_conta') || 'todas'; } catch (_) {}
+const contaDe = nome => STATUS[String(nome||'').toLowerCase()]?.conta || null;
+function montaContas() {
+  const lista = [...new Set(Object.values(STATUS).map(x => x.conta).filter(Boolean))].sort((a,b) => (NOMES_CONTA[a]||a).localeCompare(NOMES_CONTA[b]||b));
+  if (CONTA !== 'todas' && !lista.includes(CONTA)) CONTA = 'todas';
+  $('#contas').innerHTML = '<span class="mut" style="align-self:center;font-size:13px;font-weight:700">Conta de anúncio:</span>' +
+    ['todas', ...lista].map(c => `<button class="chip${c===CONTA?' on':''}" data-c="${esc(c)}">${c==='todas'?'Todas':esc(NOMES_CONTA[c]||c.replace('act_',''))}</button>`).join('');
+}
 function aplicarOp() {
-  const f = OP === 'shopee' ? (r => !ehML(r)) : OP === 'ml' ? ehML : (() => true);
+  const fOp = OP === 'shopee' ? (r => !ehML(r)) : OP === 'ml' ? ehML : (() => true);
+  const f = CONTA === 'todas' ? fOp : (r => fOp(r) && contaDe(r.campanha) === CONTA);
   DROWS = ROWS.filter(f); DMES = MES.filter(f);
   DBASE = soma(LIN.filter(r => r.dia >= PINI && r.dia <= CORTE).filter(f)); DBASE.desde = PINI;
 }
 function kpi(lab, val, sub, cls='') { return `<div class="card kpi"><div class="lab">${lab}</div><div class="val ${cls}">${val}</div><div class="sub">${sub||'&nbsp;'}</div></div>`; }
 
 function render() {
+  montaContas();
   aplicarOp();
   const s = soma(DROWS);
   const labs = {'ultimo':'Último dia ('+fmtD(ini)+')','1':'Hoje','ontem':'Ontem','3':'3 dias ('+fmtD(ini)+' a '+fmtD(fim)+')','7':'7 dias ('+fmtD(ini)+' a '+fmtD(fim)+')','mes':'Este mês ('+fmtD(ini)+' a '+fmtD(fim)+')'};
-  $('#heroLab').textContent = (labs[periodo] || `${fmtD(ini)} a ${fmtD(fim)}`) + (OP === 'shopee' ? ' · Shopee' : OP === 'ml' ? ' · Mercado Livre' : ' · Shopee + Mercado Livre');
+  $('#heroLab').textContent = (labs[periodo] || `${fmtD(ini)} a ${fmtD(fim)}`) + (OP === 'shopee' ? ' · Shopee' : OP === 'ml' ? ' · Mercado Livre' : ' · Shopee + Mercado Livre') + (CONTA !== 'todas' ? ' · ' + (NOMES_CONTA[CONTA] || CONTA) : '');
   $('#heroLucro').textContent = brl(s.lucro); $('#heroLucro').className = 'big ' + sgn(s.lucro);
   $('#heroRoas').textContent = xx(s.roas); $('#heroPed').textContent = int(s.pedidos);
   $('#kpis').innerHTML = [
@@ -1091,6 +1105,11 @@ $('#periods').addEventListener('click', e => {
   if (periodo === 'custom') { if (!$('#dIni').value) { $('#dFim').value = addDias(hojeSP(), -1); $('#dIni').value = addDias(hojeSP(), -7); } txtPeriodo(); abrirCal(); }
   try { localStorage.setItem('tk_p', periodo); } catch (_) {}
   carregar();
+});
+$('#contas').addEventListener('click', e => {
+  const b = e.target.closest('[data-c]'); if (!b) return;
+  CONTA = b.dataset.c; try { localStorage.setItem('tk_conta', CONTA); } catch (_) {}
+  render();
 });
 $('#ops').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
