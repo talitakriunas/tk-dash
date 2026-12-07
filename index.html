@@ -512,7 +512,7 @@ async function carregar() {
 
 function ehML(r) { return MLSET.has(r.campanha.toLowerCase()); }
 // filtro por conta de anúncio (CA-01, CA-03...): campanhas daquela conta + vendas orgânicas (sem custo) da operação escolhida
-const NOMES_CONTA = { act_618218020944128: 'CA-01', act_1416335859878771: 'CA-03' };
+const NOMES_CONTA = { act_618218020944128: 'CA-01', act_2210160053219445: 'CA-02', act_1416335859878771: 'CA-03' };
 let CONTA = 'todas';
 try { CONTA = localStorage.getItem('tk_conta') || 'todas'; } catch (_) {}
 const contaDe = nome => STATUS[String(nome||'').toLowerCase()]?.conta || null;
