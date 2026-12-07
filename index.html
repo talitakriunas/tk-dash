@@ -221,6 +221,7 @@ textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius
         </select>
       </div>
       <div class="chips" id="campFilter" style="margin-top:0"></div>
+      <div id="reguaHoje" style="font-size:13px;margin-bottom:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div>
       <div class="mut" id="campResumo" style="font-size:12px;margin-bottom:10px"></div>
       <div id="campLista"></div>
     </section>
@@ -682,13 +683,18 @@ function renderCamp() {
   const ehAtiva = c => c.status === 'ACTIVE';
   const ehOrg = c => !c.custo && !STATUS[c.nome.toLowerCase()];
   const grupos = { ativas: todas.filter(ehAtiva), pausadas: todas.filter(c => !ehAtiva(c) && !ehOrg(c)), organico: todas.filter(ehOrg), todas };
-  $('#campFilter').innerHTML = [['ativas','Ativas'],['pausadas','Pausadas'],['organico','Orgânico'],['todas','Todas']].map(([k,n]) =>
-    `<button class="chip${campFiltro===k?' on':''}" data-f="${k}">${n} <span class="mut">${grupos[k].length}</span></button>`).join('');
+  $('#campFilter').innerHTML = [['regua','Régua de hoje'],['ativas','Ativas'],['pausadas','Pausadas'],['organico','Orgânico'],['todas','Todas']].map(([k,n]) =>
+    `<button class="chip${campFiltro===k?' on':''}" data-f="${k}">${n} <span class="mut">${(grupos[k]||grupos.ativas.filter(c => c.status === 'ACTIVE')).length}</span></button>`).join('');
   const q = normJ($('#campBusca').value), ord = $('#campOrdem').value;
-  CAMPS = (grupos[campFiltro] || todas).filter(c => !q || normJ(c.nome).includes(q)).sort((a,b)=>b[ord]-a[ord]);
+  for (const c of grupos.ativas) c.rg = regua(c.nome);
+  const conta = cs => grupos.ativas.filter(c => c.rg && cs.includes(c.rg.cod)).length;
+  $('#reguaHoje').innerHTML = grupos.ativas.length ? `<b>Régua de hoje:</b> <span class="tag t-PESSIMO">${conta(['CORTA','MATA'])} cortar</span> <span class="tag t-CAMPEAO">${conta(['ESCALA'])} escalar</span> <span class="tag t-PESSIMO" style="opacity:.75">${conta(['REDUZ'])} reduzir</span> <span class="tag t-TESTE">${conta(['ESPERA'])} esperando a Shopee</span> <span class="tag t-FRACO">${conta(['SEGURA'])} segurar</span> <span class="mut" style="font-size:12px">· ROAS com imposto · toque na campanha para ver o motivo</span>` : '';
+  if (campFiltro === 'regua') { const ordem = {CORTA:0,MATA:1,REDUZ:2,ESPERA:3,SEGURA:4,ESCALA:5,VALIDOU:6,PRE:7,PASSOU:8,MANTEM:9}; grupos.regua = grupos.ativas.filter(c => c.rg).sort((a,b) => ordem[a.rg.cod]-ordem[b.rg.cod]); }
+  CAMPS = (grupos[campFiltro] || todas).filter(c => !q || normJ(c.nome).includes(q));
+  if (campFiltro !== 'regua') CAMPS.sort((a,b)=>b[ord]-a[ord]);
   $('#campResumo').textContent = `${CAMPS.length} campanhas · ${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''} · toque para ver o dia a dia`;
   $('#campLista').innerHTML = CAMPS.map((c,i) => `<div class="cc" data-i="${i}">
-      <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span>${tipoTag(c.nome)}${idadeD(c.nome)} ${ehAtiva(c)?'<span class="tag t-BOM">● ativa</span>':ehOrg(c)?'<span class="tag t-ORGANICO">orgânico</span>':'<span class="tag">pausada</span>'}${!ehAtiva(c) && !ehOrg(c) ? ultGasto(c) : ''}</div>
+      <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span>${tipoTag(c.nome)}${idadeD(c.nome)}${reguaTag(c.rg)} ${ehAtiva(c)?'<span class="tag t-BOM">● ativa</span>':ehOrg(c)?'<span class="tag t-ORGANICO">orgânico</span>':'<span class="tag">pausada</span>'}${!ehAtiva(c) && !ehOrg(c) ? ultGasto(c) : ''}</div>
         ${c.semDados ? '<span class="mut" style="font-size:12px">sem gasto no período</span>' : `<span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span>`}</div>
       <div class="cc-m"><div><small>Custo</small><b class="neg">${brl(c.custoTot)}</b></div><div><small>Comissão</small><b class="pos">${brl(c.comLiq)}</b></div>
         <div><small>Lucro</small><b class="${sgn(c.lucro)}">${brl(c.lucro)}</b></div><div class="sp"><small>Tendência</small>${spark(c.rows)}</div></div>
@@ -704,7 +710,7 @@ function abrirCamp(card) {
       <div><small>V. diretas</small><b>${int(c.vd)}</b></div><div><small>Custo/pedido</small><b>${brl(c.pedidos?c.custoTot/c.pedidos:0)}</b></div><div><small>ROAS bruto</small><b>${xx(c.roasBruto)}</b></div>
       <div><small>Orçamento/dia</small><b>${c.budget?brl(c.budget):'—'}</b></div><div><small>GMV</small><b>${brl(c.gmv)}</b></div><div><small>Cliques</small><b>${int(c.cliques)}</b></div>
     </div>
-    ${controles(c)}<div class="rec"><span class="tag t-${c.classe}">${NOMES[c.classe]}</span><span class="mut">Sugestão: ${REC[c.classe]}</span></div>
+    ${reguaBox(c.rg)}${controles(c)}<div class="rec"><span class="tag t-${c.classe}">${NOMES[c.classe]}</span><span class="mut">Sugestão: ${REC[c.classe]}</span></div>
     <div class="scroll"><table class="dtab"><tr><th>Data</th><th>Custo</th><th>Custo bruto</th><th>Comissão</th><th>Lucro</th><th>ROAS</th><th>CPC</th><th>Cliques</th><th>CPP</th><th>Pedidos</th><th>V. dir.</th><th>GMV</th></tr>
     ${dias.length ? '' : '<tr><td colspan="12" class="mut">Sem gasto nem vendas neste período</td></tr>'}${dias.map(d=>`<tr><td><b>${fmtD(d.d)}</b> <span class="mut">${diaSem(d.d)}</span></td><td class="neg">${brl(d.custoTot)}</td><td>${brl(d.custo)}</td><td class="pos">${brl(d.comLiq)}</td><td class="${sgn(d.lucro)}"><b>${brl(d.lucro)}</b></td>
       <td><span class="pill ${pillCls(d.roas)}" style="font-size:12px">${xx(d.roas)}</span></td><td>${brl(d.cliques?d.custoTot/d.cliques:0)}</td><td>${int(d.cliques)}</td><td>${brl(d.pedidos?d.custoTot/d.pedidos:0)}</td><td>${int(d.pedidos)}</td><td>${int(d.vd)}</td><td>${brl(d.gmv)}</td></tr>`).join('')}
@@ -727,6 +733,66 @@ function idadeD(nome) {
   const d = Math.round((new Date(corteAtual()+'T12:00:00Z') - new Date(i+'T12:00:00Z')) / 86400000);
   return d >= 0 ? `<span class="dx" title="No ar desde ${fmtD(i)}">D${d}</span>` : '';
 }
+// ---- RÉGUA MGD (D0–D7) + ESCALA ----
+// ROAS sempre com imposto (alíquotas dos Ajustes). Cada dia olha até o dia anterior; a venda da Shopee chega no dia seguinte ~10h.
+const diasEntre = (a, b) => Math.round((new Date(b+'T12:00:00Z') - new Date(a+'T12:00:00Z')) / 86400000);
+const dataDupla = d => +d.slice(5,7) === +d.slice(8,10); // 11/11, 12/12… não entra na média
+const RG = {
+  CORTA:{t:'Cortar hoje', c:'t-PESSIMO'}, SEGURA:{t:'Segura', c:'t-FRACO'}, PASSOU:{t:'Passou', c:'t-TESTE'},
+  ESPERA:{t:'Espera 10h', c:'t-TESTE'}, VALIDOU:{t:'Validou', c:'t-BOM'}, PRE:{t:'Pré-escala', c:'t-BOM'},
+  ESCALA:{t:'Escalar', c:'t-CAMPEAO'}, MANTEM:{t:'Mantém', c:'t-META'}, REDUZ:{t:'Reduzir', c:'t-PESSIMO'}, MATA:{t:'Pausar', c:'t-PESSIMO'}
+};
+function regua(nome) {
+  const k = String(nome||'').toLowerCase(), st = STATUS[k];
+  if (!st || st.effective_status !== 'ACTIVE') return null;
+  const rows = LIN.filter(r => r.campanha.toLowerCase() === k);
+  const gastos = rows.filter(r => +r.custo > 0.5).map(r => r.dia).sort();
+  if (!gastos.length) return null;
+  const h = hojeSP(), d0 = gastos[0], n = diasEntre(d0, h);
+  const shopeeAte = ULT || addDias(h, -1);            // último dia com vendas liberadas
+  const ate = d => soma(rows.filter(r => r.dia <= d));  // acumulado desde o D0 até o dia d
+  const dia = d => soma(rows.filter(r => r.dia === d));
+  const veterana = d0 <= PINI;                        // já rodava antes da janela de dados
+  const R = (cod, txt, extra={}) => ({cod, ...RG[cod], txt, n: veterana || n > 7 ? null : n, d0, ...extra});
+  if (!veterana && n <= 7) {
+    const z = dia(d0), cpc0 = z.cliques ? z.custo / z.cliques : 0;
+    const abo = !!st.pai; // conjunto de ABO com pixel (objetivo de compra): CPC naturalmente mais alto, a régua de 16 centavos não vale
+    if (n === 0) { if (abo) return R('PASSOU', `D0 (ABO com pixel): CPC ${brl(cpc0)}. Aqui o CPC não corta; a régua começa amanhã pelas vendas.`);
+      return z.custo >= 5 && cpc0 > 0.16 ? R('CORTA', `D0: gastou ${brl(z.custo)} com CPC ${brl(cpc0)} (acima de R$ 0,16). Desliga.`)
+      : R('PASSOU', `D0: só vale o CPC. ${z.custo >= 5 ? 'CPC ' + brl(cpc0) + ' ok.' : 'Espera bater R$ 5 (agora ' + brl(z.custo) + ').'}`); }
+    if (!abo && z.custo >= 5 && cpc0 > 0.16) return R('CORTA', `CPC do D0 foi ${brl(cpc0)} (acima de R$ 0,16).`);
+    const passos = [[2,.25],[3,.4],[4,.6]];
+    for (let j = 1; j <= n; j++) {
+      const lido = addDias(d0, j-1);                   // no dia Dj a régua lê até D(j-1)
+      if (lido > shopeeAte) return R('ESPERA', `D${n}: falta a Shopee liberar as vendas de ${fmtD(lido)} (sai ~10h).`);
+      const s = ate(lido);
+      if (j === 1) { if (z.custo >= 15 && z.pedidos === 0) return R('CORTA', `Gastou ${brl(z.custo)} no D0 e não vendeu nada.${n > 1 ? ' (era para ter cortado no D1)' : ''}`); continue; }
+      const p = passos.find(x => x[0] === j);
+      if (p && s.custo >= 10 && s.roas < p[1]) return R('CORTA', `ROAS acumulado ${xx(s.roas)} no D${j}, mínimo ${xx(p[1])}.${j < n ? ' (era para ter cortado no D'+j+')' : ''}`, {roas:s.roas});
+      if (j === 5) { if (s.roas < .8) return R('CORTA', `D5: ROAS acumulado ${xx(s.roas)}, abaixo de 0,80.`, {roas:s.roas});
+        if (s.roas >= 1) { if (n === 5) return R('VALIDOU', `D5: ROAS acumulado ${xx(s.roas)}. Validou! Observa D6 e D7 antes de escalar.`, {roas:s.roas}); continue; }
+        if (n < 7) return R('SEGURA', `D5: ROAS ${xx(s.roas)} entre 0,80 e 1. Segura até o D7 sem mexer no orçamento.`, {roas:s.roas}); }
+      if (j === 7 && s.roas < 1 && ate(addDias(d0,4)).roas < 1) return R('CORTA', `D7: segurou e ficou em ${xx(s.roas)}. Não existe D8.`, {roas:s.roas});
+    }
+    const s = ate(addDias(d0, n-1));
+    if (n < 5) return R('PASSOU', `D${n}: ROAS acumulado ${xx(s.roas)}. Mínimo hoje: ${xx((passos.find(x=>x[0]===n)||[0,0])[1])}.`, {roas:s.roas});
+    return R('PRE', `Validou. Pré-escala: a média de D5, D6 e D7 decide (precisa de 1,30 ou mais).`, {roas:s.roas});
+  }
+  // ESCALA: média dos últimos 3 dias completos (com venda liberada), sem data dupla
+  const ult = [...new Set(rows.filter(r => r.dia <= shopeeAte && r.dia > addDias(shopeeAte, -7) && +r.custo > 0.5 && !dataDupla(r.dia)).map(r => r.dia))].sort().slice(-3);
+  if (ult.length < 3) return R('MANTEM', 'Ainda sem 3 dias completos nos últimos 7 para tirar a média (campanha reativada ou com pausa).');
+  const rs = ult.map(d => dia(d).roas), med = rs.reduce((a,b)=>a+b,0) / 3;
+  const ex = {roas: med, dias: ult.map((d,i) => `${fmtD(d)} ${xx(rs[i])}`).join(' · ')};
+  if (rs[0] > rs[1] && rs[1] > rs[2] && rs[2] < 1) return R('MATA', `3 dias caindo e o último abaixo de 1. Antes de pausar, confere a Shopee (link, estoque, preço, comissão). Se for campeã, reduz 30–50% em vez de pausar.`, ex);
+  const b = +st.daily_budget || 0, novo = p => b ? ` → ${brl(Math.round(b*(1+p)*100)/100)}/dia` : '';
+  if (med < 1) return R('REDUZ', `Média ${xx(med)} abaixo de 1. Campeã: reduz 30–50% e dá 3 dias. Se reduziu e só empatou, pausa.`, ex);
+  if (med < 1.3) return R('MANTEM', `Média ${xx(med)}: empate. Mantém, não escala.`, ex);
+  const [p, cl] = med < 1.5 ? [.05,'mediana'] : med < 2 ? [.20,'boa'] : med < 2.5 ? [.30,'campeã'] : [.30,'campeã (teto)'];
+  return R('ESCALA', `Média ${xx(med)}: ${cl}. Sobe ${Math.round(p*100)}%${novo(p)}. Escala de manhã, depois fica 3 dias quieto.`, {...ex, pct: p});
+}
+function reguaTag(r) { if (!r) return ''; const lab = r.cod === 'ESCALA' ? `Escalar +${Math.round(r.pct*100)}%` : r.t; return ` <span class="tag ${r.c}" title="${esc(r.txt)}">${lab}</span>`; }
+function reguaBox(r) { if (!r) return ''; return `<div class="card" style="padding:10px 12px;margin-bottom:10px;font-size:13px"><b>Régua MGD${r.n !== null ? ' · D' + r.n : ' · escala'}</b> <span class="tag ${r.c}">${r.cod === 'ESCALA' ? 'Escalar +' + Math.round(r.pct*100) + '%' : r.t}</span><div style="margin-top:4px">${esc(r.txt)}</div>${r.dias ? `<div class="mut" style="margin-top:2px">Últimos 3 dias: ${esc(r.dias)}</div>` : ''}</div>`; }
+
 const cancelado = st => /CANCEL|UNPAID|INVALID/i.test(st||'');
 const diasClique = v => v.click_time && v.purchase_time ? Math.max(0, Math.round((new Date(new Date(v.purchase_time).toLocaleDateString('en-CA',{timeZone:TZ})+'T12:00:00Z') - new Date(new Date(v.click_time).toLocaleDateString('en-CA',{timeZone:TZ})+'T12:00:00Z'))/86400000)) : null;
 const hora = t => t ? new Date(t).toLocaleString('pt-BR',{timeZone:TZ,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
