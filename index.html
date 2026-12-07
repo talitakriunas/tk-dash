@@ -442,7 +442,7 @@ async function carregar() {
     const [cfg, linhas, st, log, mln] = await Promise.all([
       sb.from('config').select('*').eq('id',1).maybeSingle(),
       fetchAll(() => sb.from('v_campanha_dia').select('*').gte('dia', de).lte('dia', fim > h ? fim : h).order('dia')),
-      fetchAll(() => sb.from('meta_campanhas').select('campaign_id,name,effective_status,daily_budget,conta')),
+      fetchAll(() => sb.from('meta_campanhas').select('campaign_id,name,effective_status,daily_budget,conta,pai')),
       sb.from('sync_log').select('em,fonte,ok,linhas,msg').order('id',{ascending:false}).limit(12),
       sb.from('ml_manual').select('campanha'),
     ]);
