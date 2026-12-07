@@ -157,6 +157,9 @@ tr.det-row .cc-x{border:0;margin:0;padding:12px;position:sticky;left:0;max-width
 @media(max-width:600px){.colsp{right:auto;left:0}}
 .colsp label{display:flex;gap:8px;align-items:center;margin:2px 0;color:var(--ink);font-weight:600;font-size:13px;cursor:pointer}
 .colsp input{width:18px;min-height:18px}
+.wrap:has(#v-camp.on){max-width:none;padding-left:16px;padding-right:16px}
+.wrap:has(#v-camp.on) #campBusca,.wrap:has(#v-camp.on) #campOrdem{max-width:520px}
+table.ct td,table.ct th{padding:7px 8px}
 </style>
 </head>
 <body>
@@ -774,7 +777,7 @@ function renderTabela(ehAtiva, ehOrg) {
   const seta = k => SORT.k === k ? (SORT.dir > 0 ? ' ▲' : ' ▼') : '';
   const tot = soma(CAMPS.flatMap(c => c.rows));
   $('#campLista').innerHTML = `<div class="tw"><table class="ct"><thead><tr><th data-sort="nome" class="${SORT.k==='nome'?'on':''}">Campanha${seta('nome')}</th>${cols.map(c => `<th data-sort="${c.k}" class="${c.nos?'nos':''}${SORT.k===c.k?' on':''}"${c.t ? ` title="${esc(c.t)}"` : ''}>${c.l}${seta(c.k)}</th>`).join('')}</tr></thead>
-    <tbody>${CAMPS.map((c,i) => `<tr class="cr" data-i="${i}"><td><span class="dot${ehAtiva(c)?' on':ehOrg(c)?' org':''}" title="${ehAtiva(c)?'Ativa':ehOrg(c)?'Orgânico':'Pausada'}"></span><span class="cn" title="${esc(c.nome)}">${esc(c.nome)}</span>${tipoTag(c.nome)}</td>${cols.map(col => `<td>${col.v(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+    <tbody>${CAMPS.map((c,i) => `<tr class="cr" data-i="${i}"><td><span class="dot${ehAtiva(c)?' on':ehOrg(c)?' org':''}" title="${ehAtiva(c)?'Ativa':ehOrg(c)?'Orgânico':'Pausada'}"></span><span class="cn" title="${esc(c.nome)}">${esc(c.nome)}</span>${STATUS[c.nome.toLowerCase()]?.pai ? ' <span class="tag t-ABO">ABO</span>' : ''}</td>${cols.map(col => `<td>${col.v(c)}</td>`).join('')}</tr>`).join('')}</tbody>
     <tfoot><tr><td>Total · ${CAMPS.length}</td>${cols.map(col => `<td>${col.tot ? col.tot(tot) : ''}</td>`).join('')}</tr></tfoot></table></div>`;
 }
 function detalheCamp(c) {
