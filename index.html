@@ -511,7 +511,7 @@ async function carregar() {
 }
 
 function ehML(r) { return MLSET.has(r.campanha.toLowerCase()); }
-// filtro por conta de anúncio (CA-01, CA-03...): só campanhas daquela conta; orgânico fica de fora
+// filtro por conta de anúncio (CA-01, CA-03...): campanhas daquela conta + vendas orgânicas (sem custo) da operação escolhida
 const NOMES_CONTA = { act_618218020944128: 'CA-01', act_1416335859878771: 'CA-03' };
 let CONTA = 'todas';
 try { CONTA = localStorage.getItem('tk_conta') || 'todas'; } catch (_) {}
@@ -524,7 +524,7 @@ function montaContas() {
 }
 function aplicarOp() {
   const fOp = OP === 'shopee' ? (r => !ehML(r)) : OP === 'ml' ? ehML : (() => true);
-  const f = CONTA === 'todas' ? fOp : (r => fOp(r) && contaDe(r.campanha) === CONTA);
+  const f = CONTA === 'todas' ? fOp : (r => fOp(r) && (contaDe(r.campanha) === CONTA || (!contaDe(r.campanha) && !(+r.custo))));
   DROWS = ROWS.filter(f); DMES = MES.filter(f);
   DBASE = soma(LIN.filter(r => r.dia >= PINI && r.dia <= CORTE).filter(f)); DBASE.desde = PINI;
 }
