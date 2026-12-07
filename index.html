@@ -55,7 +55,7 @@ th:first-child,td:first-child{text-align:left}
 .tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--line)}
 .t-CAMPEAO{background:#f4d77c;color:#3d2e00}.t-BOM{background:color-mix(in srgb,var(--pos) 22%,transparent);color:var(--pos)}
 .t-FRACO{background:color-mix(in srgb,var(--gold) 25%,transparent)}.t-PESSIMO{background:color-mix(in srgb,var(--neg) 20%,transparent);color:var(--neg)}
-.t-TESTE{background:color-mix(in srgb,var(--blue) 20%,transparent);color:var(--blue)}.t-ORGANICO{background:color-mix(in srgb,var(--pos) 12%,transparent)}
+.t-TESTE{background:color-mix(in srgb,var(--blue) 20%,transparent);color:var(--blue)}.t-ABO{background:color-mix(in srgb,var(--blue) 16%,transparent);color:var(--blue);border:1px solid color-mix(in srgb,var(--blue) 35%,transparent)}.t-META{border:1px solid var(--line);background:transparent;color:var(--mut)}.t-ORGANICO{background:color-mix(in srgb,var(--pos) 12%,transparent)}
 .camp{cursor:pointer}.camp:hover td{background:color-mix(in srgb,var(--gold) 6%,transparent)}
 .det td{background:color-mix(in srgb,var(--line) 35%,transparent);font-size:13px}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
@@ -665,6 +665,8 @@ async function executaAcao(b) {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { e.stopPropagation(); executaAcao(b); } }, true);
 let CAMPS = [];
+// tipo: conjunto de campanha ABO ou campanha normal (método antigo)
+function tipoTag(nome) { const st = STATUS[String(nome||'').toLowerCase()]; if (!st) return ''; return st.pai ? ' <span class="tag t-ABO" title="Conjunto dentro de uma campanha ABO">ABO</span>' : ' <span class="tag t-META" title="Campanha normal (uma campanha por produto)">Campanha</span>'; }
 // último dia com gasto no período = mais ou menos quando a campanha foi pausada
 function ultGasto(c) { const d = c.rows.filter(r => +r.custo > 0).map(r => r.dia).sort().pop(); return d ? ` <span class="mut" style="font-size:12px">último gasto ${fmtD(d)}</span>` : ''; }
 function renderCamp() {
@@ -686,7 +688,7 @@ function renderCamp() {
   CAMPS = (grupos[campFiltro] || todas).filter(c => !q || normJ(c.nome).includes(q)).sort((a,b)=>b[ord]-a[ord]);
   $('#campResumo').textContent = `${CAMPS.length} campanhas · ${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''} · toque para ver o dia a dia`;
   $('#campLista').innerHTML = CAMPS.map((c,i) => `<div class="cc" data-i="${i}">
-      <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span>${idadeD(c.nome)} ${ehAtiva(c)?'<span class="tag t-BOM">● ativa</span>':ehOrg(c)?'<span class="tag t-ORGANICO">orgânico</span>':'<span class="tag">pausada</span>'}${!ehAtiva(c) && !ehOrg(c) ? ultGasto(c) : ''}</div>
+      <div class="cc-h"><div><span class="cc-n">${esc(c.nome)}</span>${tipoTag(c.nome)}${idadeD(c.nome)} ${ehAtiva(c)?'<span class="tag t-BOM">● ativa</span>':ehOrg(c)?'<span class="tag t-ORGANICO">orgânico</span>':'<span class="tag">pausada</span>'}${!ehAtiva(c) && !ehOrg(c) ? ultGasto(c) : ''}</div>
         ${c.semDados ? '<span class="mut" style="font-size:12px">sem gasto no período</span>' : `<span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span>`}</div>
       <div class="cc-m"><div><small>Custo</small><b class="neg">${brl(c.custoTot)}</b></div><div><small>Comissão</small><b class="pos">${brl(c.comLiq)}</b></div>
         <div><small>Lucro</small><b class="${sgn(c.lucro)}">${brl(c.lucro)}</b></div><div class="sp"><small>Tendência</small>${spark(c.rows)}</div></div>
@@ -766,7 +768,7 @@ function renderProd() {
     $('#prodResumo').textContent = `${PRODCAMPS.length} sub IDs · ${per} · toque no sub ID para ver os produtos vendidos`;
     const tagG = {ativas:'<span class="tag t-BOM">● ativa</span>', pausadas:'<span class="tag">pausada</span>', organico:'<span class="tag t-ORGANICO">orgânico</span>'};
     $('#prodLista').innerHTML = PRODCAMPS.map((c,i)=>`<div class="cc" data-i="${i}">
-      <div class="cc-h"><div><span class="cc-n">${esc(c.n)}</span>${idadeD(c.n)} ${tagG[c.grupo]}</div>${c.custo ? `<span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span>` : ''}</div>
+      <div class="cc-h"><div><span class="cc-n">${esc(c.n)}</span>${tipoTag(c.n)}${idadeD(c.n)} ${tagG[c.grupo]}</div>${c.custo ? `<span class="pill ${pillCls(c.roas)}">${xx(c.roas)}</span>` : ''}</div>
       <div class="cc-m"><div><small>Custo</small><b class="neg">${c.custo ? brl(c.custoTot) : '—'}</b></div><div><small>Comissão</small><b class="pos">${brl(c.custo ? c.comLiq : liqS(c.prods ? [...c.prods.values()].reduce((a,p)=>a+p.c,0) : 0))}</b></div>
         <div><small>Lucro</small><b class="${sgn(c.lucro)}">${brl(c.lucro)}</b></div><div class="sp"><small>${c.prods.size} produto${c.prods.size>1?'s':''} · ${int(c.ped.size)} ped.</small>${spark(c.rows)}</div></div></div>`).join('') || `<div class="card empty">Nenhum sub ID ${ {ativas:'ativo', pausadas:'pausado', organico:'orgânico', todas:''}[prodFiltro] } com venda neste período</div>`;
   } else if (prodModo === 'vendas') {
