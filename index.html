@@ -730,8 +730,8 @@ function inicioCamp(nome) {
 }
 function idadeD(nome) {
   const i = inicioCamp(nome); if (!i) return '';
-  const d = Math.round((new Date(corteAtual()+'T12:00:00Z') - new Date(i+'T12:00:00Z')) / 86400000);
-  return d >= 0 ? `<span class="dx" title="No ar desde ${fmtD(i)}">D${d}</span>` : '';
+  const d = Math.round((new Date(hojeSP()+'T12:00:00Z') - new Date(i+'T12:00:00Z')) / 86400000); // calendário MGD: D0 = dia em que subiu, hoje conta
+  return d >= 0 ? `<span class="dx" title="No ar desde ${fmtD(i)} (hoje é o D${d})">D${d}</span>` : '';
 }
 // ---- RÉGUA MGD (D0–D7) + ESCALA ----
 // ROAS sempre com imposto (alíquotas dos Ajustes). Cada dia olha até o dia anterior; a venda da Shopee chega no dia seguinte ~10h.
