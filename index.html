@@ -519,7 +519,6 @@ const contaDe = nome => STATUS[String(nome||'').toLowerCase()]?.conta || null;
 function montaContas() {
   const lista = [...new Set(Object.values(STATUS).map(x => x.conta).filter(Boolean))].sort((a,b) => (NOMES_CONTA[a]||a).localeCompare(NOMES_CONTA[b]||b));
   for (const c of [...CONTAS]) if (!lista.includes(c)) CONTAS.delete(c);
-  if (CONTAS.size >= lista.length) CONTAS.clear(); // todas marcadas = Todas
   $('#contas').innerHTML = '<span class="mut" style="align-self:center;font-size:13px;font-weight:700">Conta de anúncio:</span>' +
     ['todas', ...lista].map(c => `<button class="chip${(c==='todas' ? !CONTAS.size : CONTAS.has(c))?' on':''}" data-c="${esc(c)}">${c==='todas'?'Todas':esc(NOMES_CONTA[c]||c.replace('act_',''))}</button>`).join('');
 }
