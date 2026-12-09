@@ -418,7 +418,7 @@ const fmtD = d => d.slice(8,10)+'/'+d.slice(5,7);
 const toast = (m, ms=3000) => { const t=$('#toast'); t.textContent=m; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', ms); };
 
 let CFG = {imposto_shopee:.10, imposto_meta:.1384, imposto_ml:0, meta_roas:1.3, meta_gmv_mensal:0};
-let CANAIS_ML = false, OP = 'tudo', LIN = [], PINI = '', CORTE = '', MLSET = new Set(), BASE = null, ROWS = [], MES = [], DROWS = [], DMES = [], DBASE = null, CANAIS = [], STATUS = {}, periodo = 'ontem', campFiltro = 'ativas', ULT = null;
+let CANAIS_ML = false, OP = 'tudo', LIN = [], PINI = '', CORTE = '', MLSET = new Set(), BASE = null, ROWS = [], MES = [], DROWS = [], DMES = [], DBASE = null, CANAIS = [], STATUS = {}, periodo = 'ontem', campFiltro = 'ativas', campSel = new Set(['ativas']), ULT = null;
 let ini, fim;
 function setPeriodo(p, recarrega = true) { periodo = p; document.querySelectorAll('#periods .chip').forEach(c => c.classList.toggle('on', c.dataset.p === p)); $('#customRange').hidden = p !== 'custom'; if (recarrega) carregar(); }
 
@@ -513,18 +513,19 @@ async function carregar() {
 function ehML(r) { return MLSET.has(r.campanha.toLowerCase()); }
 // filtro por conta de anúncio (CA-01, CA-03...): campanhas daquela conta + vendas orgânicas (sem custo) da operação escolhida
 const NOMES_CONTA = { act_618218020944128: 'CA-01', act_2210160053219445: 'CA-02', act_1416335859878771: 'CA-03' };
-let CONTA = 'todas';
-try { CONTA = localStorage.getItem('tk_conta') || 'todas'; } catch (_) {}
+let CONTAS = new Set(); // vazio = todas as contas
+try { const s = JSON.parse(localStorage.getItem('tk_contas') || '[]'); if (Array.isArray(s)) CONTAS = new Set(s); } catch (_) {}
 const contaDe = nome => STATUS[String(nome||'').toLowerCase()]?.conta || null;
 function montaContas() {
   const lista = [...new Set(Object.values(STATUS).map(x => x.conta).filter(Boolean))].sort((a,b) => (NOMES_CONTA[a]||a).localeCompare(NOMES_CONTA[b]||b));
-  if (CONTA !== 'todas' && !lista.includes(CONTA)) CONTA = 'todas';
+  for (const c of [...CONTAS]) if (!lista.includes(c)) CONTAS.delete(c);
+  if (CONTAS.size >= lista.length) CONTAS.clear(); // todas marcadas = Todas
   $('#contas').innerHTML = '<span class="mut" style="align-self:center;font-size:13px;font-weight:700">Conta de anúncio:</span>' +
-    ['todas', ...lista].map(c => `<button class="chip${c===CONTA?' on':''}" data-c="${esc(c)}">${c==='todas'?'Todas':esc(NOMES_CONTA[c]||c.replace('act_',''))}</button>`).join('');
+    ['todas', ...lista].map(c => `<button class="chip${(c==='todas' ? !CONTAS.size : CONTAS.has(c))?' on':''}" data-c="${esc(c)}">${c==='todas'?'Todas':esc(NOMES_CONTA[c]||c.replace('act_',''))}</button>`).join('');
 }
 function aplicarOp() {
   const fOp = OP === 'shopee' ? (r => !ehML(r)) : OP === 'ml' ? ehML : (() => true);
-  const f = CONTA === 'todas' ? fOp : (r => fOp(r) && (contaDe(r.campanha) === CONTA || (!contaDe(r.campanha) && !(+r.custo))));
+  const f = !CONTAS.size ? fOp : (r => fOp(r) && (CONTAS.has(contaDe(r.campanha)) || (!contaDe(r.campanha) && !(+r.custo))));
   DROWS = ROWS.filter(f); DMES = MES.filter(f);
   DBASE = soma(LIN.filter(r => r.dia >= PINI && r.dia <= CORTE).filter(f)); DBASE.desde = PINI;
 }
@@ -535,7 +536,7 @@ function render() {
   aplicarOp();
   const s = soma(DROWS);
   const labs = {'ultimo':'Último dia ('+fmtD(ini)+')','1':'Hoje','ontem':'Ontem','3':'3 dias ('+fmtD(ini)+' a '+fmtD(fim)+')','7':'7 dias ('+fmtD(ini)+' a '+fmtD(fim)+')','mes':'Este mês ('+fmtD(ini)+' a '+fmtD(fim)+')'};
-  $('#heroLab').textContent = (labs[periodo] || `${fmtD(ini)} a ${fmtD(fim)}`) + (OP === 'shopee' ? ' · Shopee' : OP === 'ml' ? ' · Mercado Livre' : ' · Shopee + Mercado Livre') + (CONTA !== 'todas' ? ' · ' + (NOMES_CONTA[CONTA] || CONTA) : '');
+  $('#heroLab').textContent = (labs[periodo] || `${fmtD(ini)} a ${fmtD(fim)}`) + (OP === 'shopee' ? ' · Shopee' : OP === 'ml' ? ' · Mercado Livre' : ' · Shopee + Mercado Livre') + (CONTAS.size ? ' · ' + [...CONTAS].map(c => NOMES_CONTA[c] || c).join(' + ') : '');
   $('#heroLucro').textContent = brl(s.lucro); $('#heroLucro').className = 'big ' + sgn(s.lucro);
   $('#heroRoas').textContent = xx(s.roas); $('#heroPed').textContent = int(s.pedidos);
   $('#kpis').innerHTML = [
@@ -733,13 +734,13 @@ function renderCamp() {
   const ehOrg = c => !c.custo && !STATUS[c.nome.toLowerCase()];
   const grupos = { ativas: todas.filter(ehAtiva), pausadas: todas.filter(c => !ehAtiva(c) && !ehOrg(c)), organico: todas.filter(ehOrg), todas };
   $('#campFilter').innerHTML = [['regua','Régua de hoje'],['ativas','Ativas'],['pausadas','Pausadas'],['organico','Orgânico'],['todas','Todas']].map(([k,n]) =>
-    `<button class="chip${campFiltro===k?' on':''}" data-f="${k}">${n} <span class="mut">${(grupos[k]||grupos.ativas.filter(c => c.status === 'ACTIVE')).length}</span></button>`).join('');
+    `<button class="chip${campSel.has(k)?' on':''}" data-f="${k}">${n} <span class="mut">${(grupos[k]||grupos.ativas.filter(c => c.status === 'ACTIVE')).length}</span></button>`).join('');
   const q = normJ($('#campBusca').value), ord = $('#campOrdem').value;
   for (const c of grupos.ativas) c.rg = regua(c.nome);
   const conta = cs => grupos.ativas.filter(c => c.rg && cs.includes(c.rg.cod)).length;
   $('#reguaHoje').innerHTML = grupos.ativas.length ? `<b>Régua de hoje:</b> <span class="tag t-PESSIMO">${conta(['CORTA','MATA'])} cortar</span> <span class="tag t-CAMPEAO">${conta(['ESCALA'])} escalar</span> <span class="tag t-PESSIMO" style="opacity:.75">${conta(['REDUZ'])} reduzir</span> <span class="tag t-TESTE">${conta(['ESPERA'])} esperando a Shopee</span> <span class="tag t-FRACO">${conta(['SEGURA'])} segurar</span> <span class="mut" style="font-size:12px">· ROAS com imposto · toque na campanha para ver o motivo</span>` : '';
   if (campFiltro === 'regua') { const ordem = {CORTA:0,MATA:1,REDUZ:2,ESPERA:3,SEGURA:4,ESCALA:5,VALIDOU:6,PRE:7,PASSOU:8,MANTEM:9}; grupos.regua = grupos.ativas.filter(c => c.rg).sort((a,b) => ordem[a.rg.cod]-ordem[b.rg.cod]); }
-  CAMPS = (grupos[campFiltro] || todas).filter(c => !q || normJ(c.nome).includes(q));
+  CAMPS = (campFiltro === 'multi' ? todas.filter(c => [...campSel].some(k => (grupos[k] || []).includes(c))) : (grupos[campFiltro] || todas)).filter(c => !q || normJ(c.nome).includes(q));
   if (campFiltro !== 'regua') CAMPS.sort((a,b)=>b[ord]-a[ord]);
   $('#campResumo').textContent = `${CAMPS.length} campanhas · ${fmtD(ini)}${ini!==fim?' a '+fmtD(fim):''} · toque para ver o dia a dia`;
   if (VIS === 'cartoes') $('#campLista').innerHTML = CAMPS.map((c,i) => `<div class="cc" data-i="${i}">
@@ -1108,7 +1109,9 @@ $('#periods').addEventListener('click', e => {
 });
 $('#contas').addEventListener('click', e => {
   const b = e.target.closest('[data-c]'); if (!b) return;
-  CONTA = b.dataset.c; try { localStorage.setItem('tk_conta', CONTA); } catch (_) {}
+  const c = b.dataset.c; // toque liga/desliga a conta; dá para marcar várias (ex.: CA-01 + CA-02)
+  if (c === 'todas') CONTAS.clear(); else if (CONTAS.has(c)) CONTAS.delete(c); else CONTAS.add(c);
+  try { localStorage.setItem('tk_contas', JSON.stringify([...CONTAS])); } catch (_) {}
   render();
 });
 $('#ops').addEventListener('click', e => {
@@ -1165,8 +1168,12 @@ $('#ops').addEventListener('click', e => {
 }
 $('#campFilter').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
-  document.querySelectorAll('#campFilter .chip').forEach(c => c.classList.toggle('on', c === b));
-  campFiltro = b.dataset.f; renderCamp();
+  // dá para somar: Ativas + Pausadas, Pausadas + Orgânico... (Régua e Todas ficam sozinhas)
+  const k = b.dataset.f;
+  if (k === 'regua' || k === 'todas') campSel = new Set([k]);
+  else { campSel.delete('regua'); campSel.delete('todas'); if (campSel.has(k)) campSel.delete(k); else campSel.add(k); if (!campSel.size) campSel.add(k); }
+  if (['ativas','pausadas','organico'].every(x => campSel.has(x))) campSel = new Set(['todas']);
+  campFiltro = campSel.size > 1 ? 'multi' : [...campSel][0]; renderCamp();
 });
 document.querySelector('nav.tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
