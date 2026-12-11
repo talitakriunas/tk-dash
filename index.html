@@ -856,7 +856,7 @@ const dataDupla = d => +d.slice(5,7) === +d.slice(8,10); // 11/11, 12/12… não
 const RG = {
   CORTA:{t:'Cortar hoje', c:'t-PESSIMO'}, SEGURA:{t:'Segura', c:'t-FRACO'}, PASSOU:{t:'Passou', c:'t-TESTE'},
   ESPERA:{t:'Espera 10h', c:'t-TESTE'}, VALIDOU:{t:'Validou', c:'t-BOM'}, PRE:{t:'Pré-escala', c:'t-BOM'},
-  ESCALA:{t:'Escalar', c:'t-CAMPEAO'}, MANTEM:{t:'Mantém', c:'t-META'}, REDUZ:{t:'Reduzir', c:'t-PESSIMO'}, MATA:{t:'Pausar', c:'t-PESSIMO'}
+  ESCALA:{t:'Escalar', c:'t-CAMPEAO'}, OPCIONAL:{t:'Corte opcional', c:'t-FRACO'}, MANTEM:{t:'Mantém', c:'t-META'}, REDUZ:{t:'Reduzir', c:'t-PESSIMO'}, MATA:{t:'Pausar', c:'t-PESSIMO'}
 };
 function regua(nome) {
   const k = String(nome||'').toLowerCase(), st = STATUS[k];
@@ -873,6 +873,31 @@ function regua(nome) {
   if (!veterana && n <= 7) {
     const z = dia(d0), cpc0 = z.cliques ? z.custo / z.cliques : 0;
     const abo = !!st.pai; // conjunto de ABO com pixel (objetivo de compra): CPC naturalmente mais alto, a régua de 16 centavos não vale
+    if (abo) { // ===== régua MGD para conjuntos de campanha ABO (dez/2026) =====
+      // D0: CPC > R$ 0,50 depois de gastar R$ 5 → corta · D1: zerou → pausa; CPC ≥ 0,40 com ROAS ≥ 0,40 → corte opcional
+      // D2: não corta · D3/D4/D5: ROAS acumulado mínimo 0,60 / 0,70 / 0,80 · escala: +20% a 30%
+      if (n === 0) return z.custo >= 5 && cpc0 > .5 ? R('CORTA', `D0 (ABO): gastou ${brl(z.custo)} com CPC ${brl(cpc0)}, acima de R$ 0,50. Corta.`)
+        : R('PASSOU', `D0 (ABO): só vale o CPC (corta acima de R$ 0,50 depois de gastar R$ 5). ${z.custo >= 5 ? 'CPC ' + brl(cpc0) + ' ok.' : 'Espera bater R$ 5 (agora ' + brl(z.custo) + ').'}`);
+      if (z.custo >= 5 && cpc0 > .5) return R('CORTA', `CPC do D0 foi ${brl(cpc0)} (acima de R$ 0,50). Era para ter cortado no D0.`);
+      const mins = {3:.6, 4:.7, 5:.8};
+      for (let j = 1; j <= Math.min(n, 5); j++) {
+        const lido = addDias(d0, j-1);                 // no dia Dj a régua lê até D(j-1)
+        if (lido > shopeeAte) return R('ESPERA', `D${n}: falta a Shopee liberar as vendas de ${fmtD(lido)} (sai ~10h).`);
+        const s = ate(lido);
+        if (j === 1) {
+          if (z.custo > 0 && !z.pedidos) return R('CORTA', `D1 (ABO): o D0 ficou zerado (gastou ${brl(z.custo)} e não vendeu nada). Pausa.${n > 1 ? ' (era para ter pausado no D1)' : ''}`);
+          if (n === 1 && cpc0 >= .4 && s.roas >= .4) return R('OPCIONAL', `D1 (ABO): CPC ${brl(cpc0)} e ROAS ${xx(s.roas)}. Corte opcional: só corta se estiver com pouco caixa e não se importar em perder o criativo. Senão, mantém em teste.`, {roas:s.roas});
+          continue;
+        }
+        if (mins[j] && s.roas < mins[j]) return R('CORTA', `ROAS acumulado ${xx(s.roas)} no D${j}, mínimo ${xx(mins[j])}.${j < n ? ' (era para ter cortado no D'+j+')' : ''}`, {roas:s.roas});
+      }
+      const s = ate(addDias(d0, Math.min(n, 5) - 1));
+      if (n === 1) return R('PASSOU', `D1 (ABO): vendeu no D0 (ROAS ${xx(s.roas)}). Segue em teste.`, {roas:s.roas});
+      if (n === 2) return R('PASSOU', `D2 (ABO): coleta de dados, não corta. ROAS acumulado ${xx(s.roas)}.`, {roas:s.roas});
+      if (n < 5) return R('PASSOU', `D${n} (ABO): ROAS acumulado ${xx(s.roas)}. Mínimo de amanhã (D${n+1}): ${xx(mins[n+1])}.`, {roas:s.roas});
+      const b = +st.daily_budget || 0;
+      return R('VALIDOU', `Passou na régua ABO (ROAS acumulado ${xx(s.roas)}, mínimo 0,80 no D5). Escala: aumentar 20% a 30%${b ? ' (' + brl(b*1.2) + ' a ' + brl(b*1.3) + '/dia)' : ''}.`, {roas:s.roas});
+    }
     if (n === 0) { if (abo) return R('PASSOU', `D0 (ABO com pixel): CPC ${brl(cpc0)}. Aqui o CPC não corta; a régua começa amanhã pelas vendas.`);
       return z.custo >= 5 && cpc0 > 0.16 ? R('CORTA', `D0: gastou ${brl(z.custo)} com CPC ${brl(cpc0)} (acima de R$ 0,16). Desliga.`)
       : R('PASSOU', `D0: só vale o CPC. ${z.custo >= 5 ? 'CPC ' + brl(cpc0) + ' ok.' : 'Espera bater R$ 5 (agora ' + brl(z.custo) + ').'}`); }
@@ -903,7 +928,8 @@ function regua(nome) {
   const b = +st.daily_budget || 0, novo = p => b ? ` → ${brl(Math.round(b*(1+p)*100)/100)}/dia` : '';
   if (med < 1) return R('REDUZ', `Média ${xx(med)} abaixo de 1. Campeã: reduz 30–50% e dá 3 dias. Se reduziu e só empatou, pausa.`, ex);
   if (med < 1.3) return R('MANTEM', `Média ${xx(med)}: empate. Mantém, não escala.`, ex);
-  const [p, cl] = med < 1.5 ? [.05,'mediana'] : med < 2 ? [.20,'boa'] : med < 2.5 ? [.30,'campeã'] : [.30,'campeã (teto)'];
+  const [p, cl] = st.pai ? (med < 2 ? [.20,'boa (ABO: +20% a 30%)'] : [.30,'campeã (ABO: +20% a 30%)'])
+    : med < 1.5 ? [.05,'mediana'] : med < 2 ? [.20,'boa'] : med < 2.5 ? [.30,'campeã'] : [.30,'campeã (teto)'];
   return R('ESCALA', `Média ${xx(med)}: ${cl}. Sobe ${Math.round(p*100)}%${novo(p)}. Escala de manhã, depois fica 3 dias quieto.`, {...ex, pct: p});
 }
 function reguaTag(r) { if (!r) return ''; const lab = r.cod === 'ESCALA' ? `Escalar +${Math.round(r.pct*100)}%` : r.t; return ` <span class="tag ${r.c}" title="${esc(r.txt)}">${lab}</span>`; }
