@@ -160,6 +160,16 @@ tr.det-row .cc-x{border:0;margin:0;padding:12px;position:sticky;left:0;max-width
 .wrap:has(#v-camp.on){max-width:none;padding-left:16px;padding-right:16px}
 .wrap:has(#v-camp.on) #campBusca,.wrap:has(#v-camp.on) #campOrdem{max-width:520px}
 table.ct td,table.ct th{padding:7px 8px}
+#v-of .ofc{margin-bottom:12px}
+.oft{display:flex;gap:12px;align-items:flex-start}
+.ofimg{flex:0 0 84px;width:84px;height:84px;border-radius:12px;overflow:hidden;background:var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;color:var(--mut);margin:0}
+.ofimg img{width:100%;height:100%;object-fit:cover}
+.ofx{min-height:36px;padding:6px 10px;font-size:13px}
+.ofg{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.ofg input,.ofg select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+#v-of textarea[data-oftxt]{font-size:14px;line-height:1.45;min-height:170px}
+.ofb{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ofb .btn{flex:1 1 auto}
 </style>
 </head>
 <body>
@@ -351,7 +361,29 @@ table.ct td,table.ct th{padding:7px 8px}
     </section>
 
     <!-- AJUSTES -->
-    <section class="view" id="v-cfg">
+    <section class="view" id="v-of">
+      <div class="card" style="margin-bottom:12px">
+        <div style="font-weight:800;font-size:16px;margin-bottom:4px">Gerador de ofertas</div>
+        <div class="mut" style="font-size:13px;margin-bottom:8px">Cole os links (um por linha). <b>Shopee:</b> nome, preço, foto e o seu link de afiliada saem sozinhos. <b>Mercado Livre e Magalu:</b> cole o seu link de afiliada e preencha nome e preço.</div>
+        <textarea id="ofLinks" rows="4" placeholder="https://s.shopee.com.br/…&#10;https://meli.la/…"></textarea>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
+          <button class="btn pri" id="ofGerar" type="button">Gerar ofertas</button>
+          <span class="mut" id="ofStatus" style="font-size:12px"></span>
+        </div>
+      </div>
+      <details class="card" style="margin-bottom:12px">
+        <summary style="cursor:pointer;font-weight:800;min-height:28px">Ajustes das mensagens</summary>
+        <div class="grid g2">
+          <div><label for="ofEstiloPad">Estilo padrão</label><select id="ofEstiloPad"></select></div>
+          <div><label for="ofSub">Sub ID dos links da Shopee</label><input id="ofSub" placeholder="whatsapp"><div class="mut" style="font-size:11px;margin-top:4px">As vendas do grupo aparecem em Produtos com esse nome.</div></div>
+          <div style="grid-column:1/-1"><label for="ofRod">Rodapé (opcional, vai no fim de toda mensagem)</label><textarea id="ofRod" rows="2" placeholder="ex.: 📲 Mais achadinhos no grupo ACHEI"></textarea></div>
+          <div style="grid-column:1/-1"><button class="btn pri" id="ofSalvaCfg" type="button">Salvar</button></div>
+        </div>
+      </details>
+      <div class="chips" id="ofFiltro" style="margin-top:0"><button class="chip on" data-f="0">Para enviar</button><button class="chip" data-f="1">Enviadas</button></div>
+      <div id="ofLista"></div>
+    </section>
+      <section class="view" id="v-cfg">
       <div class="card" style="max-width:520px">
         <h2>Ajustes</h2>
         <form id="cfgForm">
@@ -391,6 +423,7 @@ table.ct td,table.ct th{padding:7px 8px}
     <button data-v="v-ml"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>M. Livre</button>
     <button data-v="v-ig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>Instagram</button>
     <button data-v="v-rt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Rastreio</button>
+    <button data-v="v-of"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>Ofertas</button>
     <button data-v="v-cfg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Ajustes</button>
   </nav>
 </div>
@@ -1214,6 +1247,7 @@ document.querySelector('nav.tabs').addEventListener('click', e => {
   if (b.dataset.v === 'v-ig') carregarIG();
   document.body.classList.toggle('igv', b.dataset.v === 'v-ig' || b.dataset.v === 'v-rt');
   if (b.dataset.v === 'v-rt') carregarRT();
+  if (b.dataset.v === 'v-of') { document.body.classList.add('igv'); carregarOF(); }
   window.scrollTo(0,0);
 });
 $('#btnSync').addEventListener('click', async () => {
@@ -1236,6 +1270,172 @@ $('#loginForm').addEventListener('submit', async e => {
 const RT_BASE = 'https://talitakriunas.github.io/tk-dash/r.html?c=';
 const RT_MACROS = '&cid={{campaign.id}}&sid={{adset.id}}&aid={{ad.id}}&pl={{placement}}';
 let RTL = [], rtAtivos = true;
+// ===== Ofertas: gerador de mensagens para grupos de WhatsApp =====
+const OF_ESTILOS = {
+  promo: 'Promoção', achadinho: 'Achadinho', urgencia: 'Urgência', amiga: 'Dica de amiga',
+  direto: 'Direto ao ponto', cupom: 'Cupom em destaque', social: 'Prova social',
+};
+const OF_LOJA = { shopee: 'Shopee', ml: 'Mercado Livre', magalu: 'Magalu', amazon: 'Amazon', outra: 'Loja' };
+let OFERTAS = [], ofFiltro = '0';
+const OF_FOTO = {}; // fotos escolhidas no aparelho (só nesta tela)
+const ofLs = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const ofLsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const ofNum = v => { const n = Number(String(v ?? '').replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
+const ofCurto = n => { n = String(n || '').replace(/\s+/g, ' ').trim(); if (n.length <= 70) return n; const c = n.slice(0, 70); return c.slice(0, c.lastIndexOf(' ') > 40 ? c.lastIndexOf(' ') : 70).replace(/[\s,.;:-]+$/, '') + '…'; };
+const ofBrl = v => brl(v).replace(/ /g, ' ');
+function ofTexto(o) {
+  const nome = o.nome || 'Produto', p = o.preco, de = o.preco_de && p && o.preco_de > p ? o.preco_de : null;
+  const desc = de ? Math.round((1 - p / de) * 100) : (o.desconto || 0);
+  const pr = p ? ofBrl(p) : 'R$ —', deL = de ? `~De ${ofBrl(de)}~\n` : '';
+  const off = desc > 0 ? ` (${desc}% OFF)` : '';
+  const cup = o.cupom ? `🎟️ Use o cupom: *${o.cupom}*\n` : '';
+  const link = o.link || o.url;
+  let t;
+  switch (o.estilo) {
+    case 'achadinho': t = `✨ *Achadinho do dia!*\n\n${nome}\n\n${deL}💸 Só *${pr}*${off}\n${cup}\n👉 ${link}`; break;
+    case 'urgencia': t = `⏰ *CORRE QUE ACABA!*\n\n${nome}\n\n${deL}🔥 *${pr}*${off}\n${cup}⚠️ O preço pode mudar a qualquer momento\n\n🛒 ${link}`; break;
+    case 'amiga': t = `Gente, olha o que eu achei 😍\n\n${nome}\n\nTá saindo por *${pr}*${de ? ` (antes era ${ofBrl(de)})` : ''}\n${cup}\nCorre ver 👇\n${link}`; break;
+    case 'direto': t = `*${nome}*\n${pr}${desc > 0 ? ` · ${desc}% OFF` : ''}\n${o.cupom ? `Cupom: ${o.cupom}\n` : ''}${link}`; break;
+    case 'cupom': t = `🎟️ *CUPOM: ${o.cupom || '—'}*\n\n${nome}\n\n${deL}💰 *${pr}*${off}\n\n🛒 ${link}`; break;
+    case 'social': {
+      const prova = [o.nota ? `⭐ ${String(o.nota).replace('.', ',')} de nota` : '', o.vendas ? `+${Number(o.vendas).toLocaleString('pt-BR')} vendidos` : ''].filter(Boolean).join(' · ');
+      t = `${prova ? `*${prova}*\n\n` : ''}${nome}\n\n${deL}💰 *Por ${pr}*${off}\n${cup}\n🛒 ${link}`; break;
+    }
+    default: t = `🔥 *${nome}*\n\n${deL}💰 *Por ${pr}*${off}\n${cup}\n🛒 ${link}`;
+  }
+  const rod = ofLs('tk_of_rod', '').trim();
+  return t.replace(/\n{3,}/g, '\n\n').trim() + (rod ? `\n\n${rod}` : '');
+}
+async function carregarOF() {
+  const sel = $('#ofEstiloPad');
+  if (!sel.options.length) sel.innerHTML = Object.entries(OF_ESTILOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  sel.value = ofLs('tk_of_estilo', 'promo'); $('#ofRod').value = ofLs('tk_of_rod', '');
+  const [cf, l] = await Promise.all([
+    sb.from('config').select('oferta_subid').eq('id', 1).maybeSingle(),
+    sb.from('ofertas').select('*').order('id', { ascending: false }).limit(200),
+  ]);
+  $('#ofSub').value = cf.data?.oferta_subid ?? 'whatsapp';
+  if (l.error) { $('#ofLista').innerHTML = `<div class="card mut">${esc(l.error.message)}</div>`; return; }
+  OFERTAS = l.data || [];
+  renderOF();
+}
+function renderOF() {
+  const lista = OFERTAS.filter(o => ofFiltro === '1' ? o.enviada_em : !o.enviada_em);
+  if (!lista.length) { $('#ofLista').innerHTML = `<div class="card mut" style="text-align:center">${ofFiltro === '1' ? 'Nenhuma oferta enviada ainda.' : 'Cole os links acima e toque em <b>Gerar ofertas</b>.'}</div>`; return; }
+  $('#ofLista').innerHTML = lista.map(o => {
+    if (o.status === 'buscando') return `<div class="card ofc" data-of="${o.id}"><div class="mut">⏳ Buscando… <span style="overflow-wrap:anywhere">${esc(o.url)}</span></div></div>`;
+    const foto = OF_FOTO[o.id] ? URL.createObjectURL(OF_FOTO[o.id]) : o.imagem;
+    const info = [o.comissao != null ? `<span class="tag ${o.comissao >= 20 ? 't-BOM' : o.comissao >= 10 ? 't-FRACO' : ''}">${String(o.comissao).replace('.', ',')}% comissão</span>` : '',
+      o.preco && o.comissao ? `<span class="mut">ganha ~${ofBrl(o.preco * o.comissao / 100 * 0.9)}</span>` : '',
+      o.vendas ? `<span class="mut">${Number(o.vendas).toLocaleString('pt-BR')} vendidos</span>` : '',
+      o.nota ? `<span class="mut">⭐ ${String(o.nota).replace('.', ',')}</span>` : ''].filter(Boolean).join(' ');
+    return `<div class="card ofc" data-of="${o.id}">
+      <div class="oft">
+        <label class="ofimg" title="Trocar a foto">${foto ? `<img src="${esc(foto)}" referrerpolicy="no-referrer" alt="">` : '<span>+ foto</span>'}<input type="file" accept="image/*" data-ofoto hidden></label>
+        <div style="min-width:0;flex:1">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px"><span class="tag t-META">${OF_LOJA[o.loja] || 'Loja'}</span>${info}</div>
+          ${o.erro ? `<div class="neg" style="font-size:12px;margin-top:4px">⚠️ ${esc(o.erro)}</div>` : ''}
+          ${o.enviada_em ? `<div class="pos" style="font-size:12px;margin-top:4px">✓ Enviada em ${new Date(o.enviada_em).toLocaleString('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</div>` : ''}
+        </div>
+        <button class="btn ofx" data-ofdel title="Apagar">✕</button>
+      </div>
+      <div class="grid ofg">
+        <div style="grid-column:1/-1"><label>Nome na mensagem</label><input data-off="nome" value="${esc(o.nome || '')}" placeholder="Nome do produto"></div>
+        <div><label>Preço (por)</label><input data-off="preco" inputmode="decimal" value="${o.preco ? String(o.preco).replace('.', ',') : ''}" placeholder="49,90"></div>
+        <div><label>Preço antigo (de)</label><input data-off="preco_de" inputmode="decimal" value="${o.preco_de ? String(o.preco_de).replace('.', ',') : ''}" placeholder="opcional"></div>
+        <div><label>Cupom</label><input data-off="cupom" value="${esc(o.cupom || '')}" placeholder="opcional"></div>
+        <div><label>Estilo</label><select data-off="estilo">${Object.entries(OF_ESTILOS).map(([k, v]) => `<option value="${k}"${k === (o.estilo || 'promo') ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+      </div>
+      <label>Mensagem</label>
+      <textarea data-oftxt rows="8">${esc(o.texto || ofTexto(o))}</textarea>
+      <div class="ofb">
+        <button class="btn pri" data-ofenv>📲 Enviar no WhatsApp</button>
+        <button class="btn" data-ofcop>Copiar texto</button>
+        ${foto ? '<button class="btn" data-ofbx>Baixar foto</button>' : ''}
+        <button class="btn" data-ofok>${o.enviada_em ? 'Voltar para enviar' : '✓ Marcar enviada'}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+const ofDe = el => { const id = +el.closest('[data-of]').dataset.of; return [id, OFERTAS.find(o => o.id === id)]; };
+async function ofSalva(o, campos) { const { error } = await sb.from('ofertas').update(campos).eq('id', o.id); if (error) toast(error.message, 5000); }
+async function ofGerar() {
+  const urls = [...new Set(($('#ofLinks').value.match(/https?:\/\/[^\s<>"']+/g) || []).map(u => u.replace(/[).,;]+$/, '')))];
+  if (!urls.length) { toast('Cole pelo menos um link (começando com https://).'); return; }
+  const b = $('#ofGerar'); b.disabled = true; $('#ofStatus').textContent = 'Buscando os produtos…';
+  const est = ofLs('tk_of_estilo', 'promo');
+  const { data, error } = await sb.from('ofertas').insert(urls.map(url => ({ url, estilo: est }))).select('id');
+  if (error) { toast(error.message, 6000); b.disabled = false; $('#ofStatus').textContent = ''; return; }
+  $('#ofLinks').value = ''; ofFiltro = '0'; document.querySelectorAll('#ofFiltro .chip').forEach(c => c.classList.toggle('on', c.dataset.f === '0'));
+  await sb.rpc('ofertas_buscar');
+  const ids = data.map(x => x.id);
+  for (let i = 0; i < 25; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    const { data: d } = await sb.from('ofertas').select('id,status').in('id', ids);
+    if (d && !d.some(x => x.status === 'buscando')) break;
+  }
+  const { data: novos } = await sb.from('ofertas').select('*').in('id', ids);
+  for (const n of novos || []) if (n.nome && n.loja === 'shopee' && n.nome.length > 70) { n.nome = ofCurto(n.nome); await ofSalva(n, { nome: n.nome }); }
+  b.disabled = false; $('#ofStatus').textContent = '';
+  await carregarOF();
+  const falt = (novos || []).filter(n => n.status !== 'pronta').length;
+  toast(falt ? `Pronto! ${falt} oferta(s) precisam de nome/preço à mão.` : '✅ Ofertas prontas!', 5000);
+}
+async function ofEnviar(el) {
+  const [id, o] = ofDe(el); const txt = el.closest('[data-of]').querySelector('[data-oftxt]').value;
+  await ofSalva(o, { texto: txt }); o.texto = txt;
+  try { await navigator.clipboard.writeText(txt); } catch {}
+  let blob = OF_FOTO[id] || null;
+  if (!blob && o.imagem) { try { blob = await fetch(o.imagem).then(r => r.ok ? r.blob() : null); } catch {} }
+  if (blob && navigator.canShare) {
+    const f = new File([blob], 'oferta.jpg', { type: blob.type || 'image/jpeg' });
+    if (navigator.canShare({ files: [f], text: txt })) {
+      try {
+        await navigator.share({ files: [f], text: txt });
+        toast('Se a legenda não aparecer junto da foto no WhatsApp, é só colar: o texto já está copiado.', 6000);
+        return;
+      } catch (e) { if (e.name === 'AbortError') return; }
+    }
+  }
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+}
+$('#ofGerar').addEventListener('click', ofGerar);
+$('#ofSalvaCfg').addEventListener('click', async () => {
+  ofLsSet('tk_of_estilo', $('#ofEstiloPad').value); ofLsSet('tk_of_rod', $('#ofRod').value);
+  const sub = $('#ofSub').value.replace(/[^A-Za-z0-9]/g, '').slice(0, 50);
+  const { error } = await sb.from('config').update({ oferta_subid: sub || null }).eq('id', 1);
+  toast(error ? error.message : '✅ Salvo. O rodapé vale para as próximas mensagens.', 5000);
+});
+$('#ofFiltro').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; ofFiltro = c.dataset.f; document.querySelectorAll('#ofFiltro .chip').forEach(x => x.classList.toggle('on', x === c)); renderOF(); });
+$('#ofLista').addEventListener('input', e => {
+  const f = e.target.dataset.off; if (!f) return;
+  const [, o] = ofDe(e.target); const card = e.target.closest('[data-of]');
+  o[f] = ['preco', 'preco_de'].includes(f) ? ofNum(e.target.value) : (e.target.value.trim() || null);
+  o.texto = null; card.querySelector('[data-oftxt]').value = ofTexto(o);
+});
+$('#ofLista').addEventListener('change', e => {
+  const [id, o] = ofDe(e.target);
+  if (e.target.matches('[data-ofoto]')) { const f = e.target.files?.[0]; if (f) { OF_FOTO[id] = f; renderOF(); } return; }
+  const f = e.target.dataset.off;
+  if (f) { const c = { [f]: o[f], texto: null }; if (o.status === 'manual' && o.nome && o.preco) c.status = o.status = 'pronta'; ofSalva(o, c); }
+  if (e.target.matches('[data-oftxt]')) { o.texto = e.target.value; ofSalva(o, { texto: o.texto }); }
+});
+$('#ofLista').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const [id, o] = ofDe(b);
+  if (b.matches('[data-ofenv]')) ofEnviar(b);
+  else if (b.matches('[data-ofcop]')) { try { await navigator.clipboard.writeText(b.closest('[data-of]').querySelector('[data-oftxt]').value); toast('Texto copiado ✅'); } catch { toast('Não consegui copiar — segure no texto e copie.'); } }
+  else if (b.matches('[data-ofbx]')) {
+    try { const bl = OF_FOTO[id] || await fetch(o.imagem).then(r => r.blob()); const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = 'oferta-' + id + '.jpg'; a.click(); } catch { window.open(o.imagem, '_blank'); }
+  }
+  else if (b.matches('[data-ofok]')) { o.enviada_em = o.enviada_em ? null : new Date().toISOString(); await ofSalva(o, { enviada_em: o.enviada_em }); renderOF(); toast(o.enviada_em ? 'Marcada como enviada ✓' : 'Voltou para a lista de envio'); }
+  else if (b.matches('[data-ofdel]')) {
+    if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Apagar?'; setTimeout(() => { b.dataset.ok = ''; b.textContent = '✕'; }, 4000); return; }
+    const { error } = await sb.from('ofertas').delete().eq('id', id); if (error) { toast(error.message); return; }
+    OFERTAS = OFERTAS.filter(x => x.id !== id); delete OF_FOTO[id]; renderOF();
+  }
+});
+
 async function carregarRT() {
   const [cf, l, lg] = await Promise.all([
     sb.from('config').select('pixel_id,shopee_affiliate_id').eq('id',1).maybeSingle(),
